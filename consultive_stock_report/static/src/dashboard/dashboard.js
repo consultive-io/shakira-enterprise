@@ -31,6 +31,12 @@ export class StockDashboard extends Component {
             data: null,
             error: "",
             period: "day",
+            rangeFrom: "",
+            rangeMode: "",
+            anchor: "",
+            pickerOpen: false,
+            rangeTo: "",
+            whFilter: "all",
         });
         this.charts = [];
         onWillStart(async () => {
@@ -45,7 +51,7 @@ export class StockDashboard extends Component {
                     this.renderAllCharts();
                 }
             },
-            () => [this.state.data, this.state.period]
+            () => [this.state.data, this.state.period, this.state.rangeFrom, this.state.rangeTo]
         );
         onWillUnmount(() => this.destroyCharts());
     }
@@ -77,9 +83,11 @@ export class StockDashboard extends Component {
         if (value === undefined || value === null || isNaN(value)) {
             return "-";
         }
-        return new Intl.NumberFormat(undefined, {
+        const clean = Math.abs(value) < 1e-9 ? 0 : value;
+        const formatted = new Intl.NumberFormat(undefined, {
             maximumFractionDigits: 2,
-        }).format(value);
+        }).format(clean);
+        return formatted === "-0" ? "0" : formatted;
     }
 
     get kpiCards() {
@@ -100,6 +108,48 @@ export class StockDashboard extends Component {
             { label: _t("Scraps"), value: -sum("scraps"), color: "o_stock_red" },
             { label: _t("Closing Balance"), value: kpis.balance || 0, color: "o_stock_grey" },
         ];
+    }
+
+    isWhSelected(id) {
+        return this.state.whFilter === String(id);
+    }
+
+    get visibleWarehouses() {
+        const whs = this.state.data?.warehouses || [];
+        if (this.state.whFilter === "all") {
+            return whs;
+        }
+        return whs.filter((w) => String(w.id) === this.state.whFilter);
+    }
+
+    get filterParams() {
+        const f = this.state.data?.filters;
+        if (!f) {
+            return [];
+        }
+        const params = [];
+        const joinLimited = (items, limit = 8) => (
+            items.length <= limit
+                ? items.join(", ")
+                : `${items.slice(0, limit).join(", ")} (+${items.length - limit} more)`
+        );
+        if (f.boms?.length) {
+            params.push({ label: _t("BOM"), value: joinLimited(f.boms) });
+        } else {
+            if (f.categories?.length) {
+                params.push({ label: _t("Category"), value: joinLimited(f.categories) });
+            }
+            if (f.products?.length) {
+                params.push({ label: _t("Product"), value: joinLimited(f.products) });
+            }
+        }
+        if (f.warehouses?.length) {
+            params.push({ label: _t("Warehouse"), value: f.warehouses.join(", ") });
+        }
+        if (f.companies?.length) {
+            params.push({ label: _t("Company"), value: f.companies.join(", ") });
+        }
+        return params;
     }
 
     get filterSummary() {
@@ -130,6 +180,14 @@ export class StockDashboard extends Component {
         this.charts = [];
     }
 
+    fmtDate(iso) {
+        if (!iso) {
+            return "";
+        }
+        const [y, m, d] = iso.split("-");
+        return y && m && d ? `${d}/${m}/${y}` : iso;
+    }
+
     get rootEl() {
         return this.rootRef.el;
     }
@@ -138,11 +196,172 @@ export class StockDashboard extends Component {
         this.state.period = period;
     }
 
-    /** Group the daily rows by day or by month (balance = last day). */
+    // ---- Odoo-style date range picker (Month / Quarter / Year / Custom) ----
+
+    _anchorDate() {
+        const iso = this.state.anchor || this.state.data?.filters?.date_to
+            || new Date().toISOString().slice(0, 10);
+        const [y, m, d] = iso.split("-").map(Number);
+        return { y, m, d };
+    }
+
+    _iso(y, m, d) {
+        const dt = new Date(Date.UTC(y, m - 1, d));
+        return dt.toISOString().slice(0, 10);
+    }
+
+    _lastDay(y, m) {
+        return new Date(Date.UTC(y, m, 0)).getUTCDate();
+    }
+
+    _rangeFor(mode) {
+        const { y, m } = this._anchorDate();
+        if (mode === "year") {
+            return [this._iso(y, 1, 1), this._iso(y, 12, 31)];
+        }
+        if (mode === "quarter") {
+            const q = Math.floor((m - 1) / 3);
+            return [this._iso(y, q * 3 + 1, 1), this._iso(y, q * 3 + 3, this._lastDay(y, q * 3 + 3))];
+        }
+        return [this._iso(y, m, 1), this._iso(y, m, this._lastDay(y, m))];
+    }
+
+    pickLabel(mode) {
+        const [from, to] = this._rangeFor(mode);
+        const fmt = (iso, opts) => new Date(iso + "T00:00:00Z").toLocaleDateString(
+            undefined, { ...opts, timeZone: "UTC" });
+        if (mode === "year") {
+            return from.slice(0, 4);
+        }
+        if (mode === "quarter") {
+            return `${fmt(from, { month: "short" })} - ${fmt(to, { month: "short" })} ${to.slice(0, 4)}`;
+        }
+        return fmt(from, { month: "long", year: "numeric" });
+    }
+
+    get rangeButtonLabel() {
+        const { rangeMode, rangeFrom, rangeTo } = this.state;
+        if (!rangeMode) {
+            return _t("Whole period");
+        }
+        if (rangeMode === "custom") {
+            return `${this.fmtDate(rangeFrom) || "…"} → ${this.fmtDate(rangeTo) || "…"}`;
+        }
+        return this.pickLabel(rangeMode);
+    }
+
+    togglePicker() {
+        this.state.pickerOpen = !this.state.pickerOpen;
+    }
+
+    selectMode(mode) {
+        this.state.rangeMode = mode;
+        if (mode === "custom") {
+            if (!this.state.rangeFrom) {
+                this.state.rangeFrom = this.state.data?.filters?.date_from || "";
+            }
+            if (!this.state.rangeTo) {
+                this.state.rangeTo = this.state.data?.filters?.date_to || "";
+            }
+            return;
+        }
+        [this.state.rangeFrom, this.state.rangeTo] = this._rangeFor(mode);
+    }
+
+    shiftMode(mode, delta) {
+        const { y, m, d } = this._anchorDate();
+        const step = mode === "year" ? 12 : mode === "quarter" ? 3 : 1;
+        const total = y * 12 + (m - 1) + delta * step;
+        const ny = Math.floor(total / 12);
+        const nm = (total % 12) + 1;
+        this.state.anchor = this._iso(ny, nm, Math.min(d, this._lastDay(ny, nm)));
+        this.selectMode(mode);
+    }
+
+    setRange(field, value) {
+        this.state[field] = value || "";
+        this.state.rangeMode = "custom";
+    }
+
+    clearRange() {
+        this.state.rangeFrom = "";
+        this.state.rangeTo = "";
+        this.state.rangeMode = "";
+        this.state.anchor = "";
+        this.state.pickerOpen = false;
+    }
+
+    keyOf(date) {
+        switch (this.state.period) {
+            case "month":
+                return date.slice(0, 7);
+            case "quarter":
+                return `${date.slice(0, 4)}-Q${Math.floor((Number(date.slice(5, 7)) - 1) / 3) + 1}`;
+            default:
+                return date;
+        }
+    }
+
+    labelOf(key) {
+        const period = this.state.period;
+        if (period === "month") {
+            const [y, m] = key.split("-");
+            return new Date(Number(y), Number(m) - 1, 1).toLocaleDateString(
+                undefined, { month: "short", year: "numeric" });
+        }
+        if (period === "quarter") {
+            const [y, q] = key.split("-");
+            return `${q} ${y}`;
+        }
+        return this.fmtDate(key);
+    }
+
+    /** Days of a warehouse inside the custom date range (if any). */
+    rangeDays(warehouse) {
+        const { rangeFrom, rangeTo } = this.state;
+        return (warehouse.days || []).filter((d) =>
+            (!rangeFrom || d.date >= rangeFrom) && (!rangeTo || d.date <= rangeTo));
+    }
+
+    /** Table rows: days inside the range, rolled up to day/month/quarter. */
+    tableRows(warehouse) {
+        let days = this.rangeDays(warehouse);
+        if (this.state.data?.filters?.hide_zero_days) {
+            days = days.filter((d) => this.hasTransaction(d));
+        }
+        const groups = new Map();
+        for (const d of days) {
+            const key = this.keyOf(d.date);
+            let row = groups.get(key);
+            if (!row) {
+                row = {
+                    key, label: this.labelOf(key),
+                    opening_balance: d.opening_balance,
+                    net_purchase: 0, net_manufacture: 0, net_consumption: 0,
+                    net_sales: 0, scraps_shown: 0, other_transfers: 0,
+                };
+                groups.set(key, row);
+            }
+            for (const f of ["net_purchase", "net_manufacture", "net_consumption",
+                "net_sales", "scraps_shown", "other_transfers"]) {
+                row[f] += d[f] || 0;
+            }
+            row.balance = d.balance; // ascending: last wins
+        }
+        return [...groups.values()];
+    }
+
+    hasTransaction(d) {
+        return [d.net_purchase, d.net_manufacture, d.net_consumption, d.net_sales,
+            d.scraps_shown, d.other_transfers].some((v) => Math.abs(v) > 1e-9);
+    }
+
+    /** Group the (range-filtered) daily rows by day, month or quarter. */
     get series() {
-        const warehouses = this.state.data?.warehouses || [];
-        const monthly = this.state.period === "month";
-        const keyOf = (date) => (monthly ? date.slice(0, 7) : date);
+        const warehouses = (this.state.data?.warehouses || []).map((wh) => ({
+            ...wh, days: this.rangeDays(wh),
+        }));
+        const keyOf = (date) => this.keyOf(date);
         const keys = new Set();
         const balances = warehouses.map((wh) => {
             const map = new Map();
@@ -169,14 +388,7 @@ export class StockDashboard extends Component {
                 }
             }
         }
-        const fmtLabel = (key) => {
-            if (!monthly) {
-                return key;
-            }
-            const [y, m] = key.split("-");
-            return new Date(Number(y), Number(m) - 1, 1).toLocaleDateString(
-                undefined, { month: "short", year: "numeric" });
-        };
+        const fmtLabel = (key) => this.labelOf(key);
         return {
             labels: labelKeys.map(fmtLabel),
             balances: balances.map((b) => ({
@@ -264,9 +476,9 @@ export class StockDashboard extends Component {
             };
         });
         const options = this.commonOptions(
-            this.state.period === "month"
-                ? _t("Month-end Balance per Warehouse")
-                : _t("Daily Balance per Warehouse"));
+            this.state.period === "day"
+                ? _t("Daily Balance per Warehouse")
+                : _t("Period-end Balance per Warehouse"));
         this.charts.push(new Chart(canvas, {
             type: "line", data: { labels, datasets }, options,
         }));
@@ -280,9 +492,11 @@ export class StockDashboard extends Component {
         const { labels, inflow, outflow } = this.series;
         const net = inflow.map((v, i) => v - outflow[i]);
         const options = this.commonOptions(
-            this.state.period === "month"
-                ? _t("Stock In vs Out by Month")
-                : _t("Stock In vs Out by Day"));
+            this.state.period === "day"
+                ? _t("Stock In vs Out by Day")
+                : this.state.period === "month"
+                    ? _t("Stock In vs Out by Month")
+                    : _t("Stock In vs Out by Quarter"));
         this.charts.push(new Chart(canvas, {
             data: {
                 labels,

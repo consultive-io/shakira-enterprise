@@ -73,7 +73,7 @@ def _criteria_rows(wizard):
     """(label, value) rows describing the selections behind the report."""
     env = wizard.env
     warehouses = wizard._get_scoped_warehouses()
-    fmt = '%d-%b-%Y'
+    fmt = '%d/%m/%Y'
     rows = [('Period', f"{wizard.date_from.strftime(fmt)}  to  "
                        f"{wizard.date_to.strftime(fmt)}")]
     if wizard.datetime_from or wizard.datetime_to:
@@ -100,7 +100,7 @@ def _criteria_rows(wizard):
         else f"All warehouses ({_names(warehouses)})"))
     now = fields.Datetime.context_timestamp(wizard, fields.Datetime.now())
     rows.append((
-        'Generated', f"{now.strftime('%d-%b-%Y %H:%M')} by {env.user.name}"))
+        'Generated', f"{now.strftime('%d/%m/%Y %H:%M')} by {env.user.name}"))
     return rows
 
 
@@ -117,7 +117,7 @@ class StockReportWorkbook:
         self.header_fmt = self.workbook.add_format({
             'bold': True, 'bg_color': '#D9E1F2', 'border': 1,
             'text_wrap': True, 'valign': 'vcenter'})
-        self.date_fmt = self.workbook.add_format({'num_format': 'dd-mmm-yyyy'})
+        self.date_fmt = self.workbook.add_format({'num_format': 'dd/mm/yyyy'})
         self.num_fmt = self.workbook.add_format({'num_format': '#,##0.00'})
         self.bal_fmt = self.workbook.add_format({
             'num_format': '#,##0.00', 'bold': True, 'bg_color': '#E2EFDA',
@@ -127,7 +127,7 @@ class StockReportWorkbook:
             'bold': True, 'bg_color': '#EDEDED', 'top': 1})
         self.day_date_fmt = self.workbook.add_format({
             'bold': True, 'bg_color': '#EDEDED', 'top': 1,
-            'num_format': 'dd-mmm-yyyy', 'align': 'left'})
+            'num_format': 'dd/mm/yyyy', 'align': 'left'})
         self.day_num_fmt = self.workbook.add_format({
             'bold': True, 'bg_color': '#EDEDED', 'top': 1,
             'num_format': '#,##0.00'})
@@ -139,7 +139,7 @@ class StockReportWorkbook:
             'top': 1, 'bottom': 1})
         self.prod_text_fmt = self.workbook.add_format({'indent': 1})
         self.prod_date_fmt = self.workbook.add_format({
-            'num_format': 'dd-mmm-yyyy', 'font_color': '#8C8C8C',
+            'num_format': 'dd/mm/yyyy', 'font_color': '#8C8C8C',
             'align': 'left'})
         self.label_fmt = self.workbook.add_format({
             'bold': True, 'bg_color': '#F2F2F2', 'border': 1,
@@ -204,7 +204,7 @@ def build_summary_workbook(wizard, lines):
         'opening_balance', 'net_purchase', 'net_manufacture',
         'net_consumption', 'net_sales', 'scraps_shown', 'other_transfers')
     summary = wizard.env['stock.report.line']._build_product_summary(
-        combine=not wizard.warehouse_ids)
+        combine=not wizard.warehouse_ids, hide_zero=wizard.hide_zero_days)
     for warehouse in summary:
         wb.write_period_header(wizard, warehouse['name'], sheet)
         if not warehouse['products']:

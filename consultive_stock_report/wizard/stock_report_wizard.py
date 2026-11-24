@@ -2,8 +2,61 @@
 from datetime import datetime, time, timedelta
 import pytz
 
+from dateutil.relativedelta import relativedelta
+
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError
+
+
+DATE_RANGES = [
+    ('today', 'Today'),
+    ('yesterday', 'Yesterday'),
+    ('this_week', 'This Week'),
+    ('last_week', 'Last Week'),
+    ('this_month', 'This Month'),
+    ('last_month', 'Last Month'),
+    ('this_quarter', 'This Quarter'),
+    ('last_quarter', 'Last Quarter'),
+    ('this_year', 'This Year'),
+    ('last_year', 'Last Year'),
+    ('last_7', 'Last 7 Days'),
+    ('last_30', 'Last 30 Days'),
+    ('last_90', 'Last 90 Days'),
+    ('custom', 'Custom'),
+]
+
+
+def _range_dates(code, today):
+    """(date_from, date_to) of a preset relative to ``today``."""
+    if code == 'today':
+        return today, today
+    if code == 'yesterday':
+        d = today - timedelta(days=1)
+        return d, d
+    if code in ('this_week', 'last_week'):
+        start = today - timedelta(days=today.weekday())
+        if code == 'last_week':
+            start -= timedelta(days=7)
+        return start, start + timedelta(days=6)
+    if code in ('this_month', 'last_month'):
+        start = today.replace(day=1)
+        if code == 'last_month':
+            start -= relativedelta(months=1)
+        return start, start + relativedelta(months=1, days=-1)
+    if code in ('this_quarter', 'last_quarter'):
+        start = today.replace(month=3 * ((today.month - 1) // 3) + 1, day=1)
+        if code == 'last_quarter':
+            start -= relativedelta(months=3)
+        return start, start + relativedelta(months=3, days=-1)
+    if code in ('this_year', 'last_year'):
+        start = today.replace(month=1, day=1)
+        if code == 'last_year':
+            start -= relativedelta(years=1)
+        return start, start.replace(month=12, day=31)
+    days = {'last_7': 6, 'last_30': 29, 'last_90': 89}.get(code)
+    if days is not None:
+        return today - timedelta(days=days), today
+    return None
 
 
 class StockReportWizard(models.TransientModel):
@@ -14,12 +67,28 @@ class StockReportWizard(models.TransientModel):
     # instead of the default 1 hour transient lifetime (404 on download).
     _transient_max_hours = 24.0 * 7
 
+    date_range = fields.Selection(
+        DATE_RANGES, string='Date Range', default='this_month',
+        help='Quick period. Editing the dates by hand switches this to Custom.')
+    hide_zero_days = fields.Boolean(
+        string='Hide Zero Transaction Days', default=True,
+        help='Skip days that have no transaction (balance is still carried '
+             'forward). Turn off to list every date of the period.')
+    favorite_id = fields.Many2one(
+        'stock.report.favorite', string='Favorites',
+        domain=lambda self: [('user_id', '=', self.env.uid)],
+        help='Load a saved set of filters.')
+    favorite_default = fields.Boolean(string='Default filter')
+    favorite_name = fields.Char(
+        string='Save current filters as',
+        help='Name for the favorite. Saving an existing name updates it.')
     date_from = fields.Date(
         string='From Date', required=True,
         default=lambda self: fields.Date.context_today(self).replace(day=1))
     date_to = fields.Date(
         string='To Date', required=True,
-        default=fields.Date.context_today)
+        default=lambda self: _range_dates(
+            'this_month', fields.Date.context_today(self))[1])
     datetime_from = fields.Datetime(
         string='From Date with Time',
         help='Optional precision window for the Details report. '
@@ -66,6 +135,133 @@ class StockReportWizard(models.TransientModel):
                 lambda p: any(
                     (p.categ_id.parent_path or '').startswith(path)
                     for path in paths))
+
+    @api.model
+    def default_get(self, fields_list):
+        res = super().default_get(fields_list)
+        fav = self.env['stock.report.favorite'].search([
+            ('user_id', '=', self.env.uid), ('is_default', '=', True)],
+            limit=1)
+        if fav:
+            vals = {
+                'favorite_id': fav.id, 'favorite_name': fav.name,
+                'favorite_default': True,
+                'categ_ids': [(6, 0, fav.categ_ids.ids)],
+                'product_ids': [(6, 0, fav.product_ids.ids)],
+                'bom_ids': [(6, 0, fav.bom_ids.ids)],
+                'warehouse_ids': [(6, 0, fav.warehouse_ids.ids)],
+                'date_range': fav.date_range or 'custom',
+            }
+            if fav.date_range and fav.date_range != 'custom':
+                vals['date_from'], vals['date_to'] = _range_dates(
+                    fav.date_range, fields.Date.context_today(self))
+            elif fav.date_from and fav.date_to:
+                vals['date_from'], vals['date_to'] = fav.date_from, fav.date_to
+            res.update({k: v for k, v in vals.items() if k in fields_list})
+        return res
+
+    @api.onchange('date_range')
+    def _onchange_date_range(self):
+        if self.date_range and self.date_range != 'custom':
+            today = fields.Date.context_today(self)
+            self.date_from, self.date_to = _range_dates(
+                self.date_range, today)
+
+    @api.onchange('date_from', 'date_to')
+    def _onchange_dates_manual(self):
+        if self.date_range and self.date_range != 'custom' \
+                and self.date_from and self.date_to:
+            expected = _range_dates(
+                self.date_range, fields.Date.context_today(self))
+            if expected != (self.date_from, self.date_to):
+                self.date_range = 'custom'
+
+    @api.onchange('favorite_id')
+    def _onchange_favorite_id(self):
+        fav = self.favorite_id
+        if not fav:
+            return
+        self.categ_ids = fav.categ_ids
+        self.product_ids = fav.product_ids
+        self.bom_ids = fav.bom_ids
+        self.warehouse_ids = fav.warehouse_ids
+        self.favorite_name = fav.name
+        self.favorite_default = fav.is_default
+        if fav.date_range and fav.date_range != 'custom':
+            self.date_range = fav.date_range
+            self.date_from, self.date_to = _range_dates(
+                fav.date_range, fields.Date.context_today(self))
+        elif fav.date_from and fav.date_to:
+            self.date_range = 'custom'
+            self.date_from, self.date_to = fav.date_from, fav.date_to
+
+    def _reopen(self):
+        self.ensure_one()
+        return {
+            'type': 'ir.actions.act_window',
+            'name': _('Stock Report'),
+            'res_model': self._name,
+            'res_id': self.id,
+            'view_mode': 'form',
+            'target': 'new',
+            'context': {'dialog_size': 'large'},
+        }
+
+    def action_save_favorite(self):
+        self.ensure_one()
+        name = (self.favorite_name or '').strip()
+        if not name:
+            raise UserError(_('Enter a name to save the filters as a favorite.'))
+        vals = {
+            'name': name,
+            'date_range': self.date_range or 'custom',
+            'date_from': self.date_from,
+            'date_to': self.date_to,
+            'categ_ids': [(6, 0, self.categ_ids.ids)],
+            'product_ids': [(6, 0, self.product_ids.ids)],
+            'bom_ids': [(6, 0, self.bom_ids.ids)],
+            'warehouse_ids': [(6, 0, self.warehouse_ids.ids)],
+            'is_default': self.favorite_default,
+        }
+        Favorite = self.env['stock.report.favorite']
+        fav = Favorite.search([
+            ('user_id', '=', self.env.uid), ('name', '=', name)], limit=1)
+        if fav:
+            fav.write(vals)
+        else:
+            fav = Favorite.create(vals)
+        if fav.is_default:
+            Favorite.search([
+                ('user_id', '=', self.env.uid), ('id', '!=', fav.id),
+                ('is_default', '=', True)]).is_default = False
+        self.favorite_id = fav
+        return self._reopen()
+
+    def action_clear_filters(self):
+        """Reset every filter to its default (keeps the Default favorite out)."""
+        self.ensure_one()
+        today = fields.Date.context_today(self)
+        date_from, date_to = _range_dates('this_month', today)
+        self.write({
+            'categ_ids': [(5, 0, 0)],
+            'product_ids': [(5, 0, 0)],
+            'bom_ids': [(5, 0, 0)],
+            'warehouse_ids': [(5, 0, 0)],
+            'favorite_id': False,
+            'favorite_name': False,
+            'favorite_default': False,
+            'date_range': 'this_month',
+            'date_from': date_from,
+            'date_to': date_to,
+            'hide_zero_days': True,
+        })
+        return self._reopen()
+
+    def action_delete_favorite(self):
+        self.ensure_one()
+        self.favorite_id.unlink()
+        self.favorite_name = False
+        return self._reopen()
 
     # ------------------------------------------------------------------
     # Scopes

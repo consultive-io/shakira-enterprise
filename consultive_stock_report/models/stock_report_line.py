@@ -194,8 +194,8 @@ class StockReportLine(models.Model):
         """Raw signed buckets + opening -> presented values and balance.
 
         Raw bucket values are signed (+ in / - out). The ``net_*`` keys
-        follow the report spec's presentation: outflows (consumption, sales,
-        scraps) as positive magnitudes, Other Transfers signed.
+        follow the report spec's presentation: consumption and sales as
+        positive magnitudes, Scraps and Other Transfers signed.
         """
         signed = {
             'net_purchase': raw['purchase'] + raw['purchase_return'],
@@ -217,10 +217,17 @@ class StockReportLine(models.Model):
             'net_manufacture': signed['net_manufacture'],
             'net_consumption': -signed['net_consumption'],
             'net_sales': -signed['net_sales'],
-            'scraps_shown': -signed['scraps'],
+            'scraps_shown': signed['scraps'],
             'other_transfers': signed['other_transfers'],
             'balance': balance,
         }
+
+    @api.model
+    def _is_quiet_day(self, vals):
+        """True when a presented day has no transaction at all."""
+        keys = ('net_purchase', 'net_manufacture', 'net_consumption',
+                'net_sales', 'scraps_shown', 'other_transfers')
+        return all(abs(vals[k]) < 1e-9 for k in keys)
 
     @api.model
     def _block_warehouses(self, lines):
@@ -315,7 +322,7 @@ class StockReportLine(models.Model):
         return result
 
     @api.model
-    def _build_product_summary(self, combine=None):
+    def _build_product_summary(self, combine=None, hide_zero=False):
         """Product-by-product roll-up of the current user's last run.
 
         Returns ``[{'id', 'name', 'products': [{'product', 'code',
@@ -365,8 +372,11 @@ class StockReportLine(models.Model):
                     vals = self._present_day(
                         running, moves[product].get(current, zero))
                     running = vals['balance']
-                    days.append({'date': str(current), **vals})
+                    if not (hide_zero and self._is_quiet_day(vals)):
+                        days.append({'date': str(current), **vals})
                     current += timedelta(days=1)
+                if hide_zero and not days:
+                    continue
                 products.append({
                     'product': product.display_name,
                     'code': product.default_code or '',
@@ -401,6 +411,20 @@ class StockReportLine(models.Model):
                 'product_ids': wizard.product_ids.ids,
                 'bom_ids': wizard.bom_ids.ids,
                 'warehouse_ids': wizard.warehouse_ids.ids,
+                'hide_zero_days': wizard.hide_zero_days,
+                'boms': wizard.bom_ids.mapped('display_name'),
+                'categories': (
+                    [] if wizard.bom_ids
+                    else wizard.categ_ids.mapped('display_name')),
+                'products': (
+                    [] if wizard.bom_ids
+                    else wizard.product_ids.sorted('display_name').mapped(
+                        'display_name')),
+                'warehouses': (
+                    wizard.warehouse_ids.sorted('name').mapped('name')
+                    or [_('All Warehouses')]),
+                'companies': (
+                    wizard.company_ids or self.env.companies).mapped('name'),
             } or {
                 'date_from': str(lines[0].run_date_from),
                 'date_to': str(lines[0].run_date_to),

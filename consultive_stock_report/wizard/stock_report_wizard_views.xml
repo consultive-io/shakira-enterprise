@@ -15,12 +15,37 @@
                     category; the category is then locked and ignored.
                     Warehouses left empty means all warehouses of the selected company.
                 </div>
+                <div class="d-flex align-items-center gap-2 mb-3 flex-wrap">
+                    <i class="fa fa-star text-warning" title="Favorite filters"/>
+                    <field name="favorite_id" nolabel="1" class="w-auto"
+                           options="{'no_create': True, 'no_open': True}"
+                           placeholder="Favorites..."/>
+                    <field name="favorite_name" nolabel="1" class="w-auto"
+                           placeholder="Save current filters as..."/>
+                    <span class="d-flex align-items-center gap-1"
+                          invisible="not favorite_name">
+                        <field name="favorite_default" nolabel="1"/>
+                        <label for="favorite_default" class="mb-0">Default</label>
+                    </span>
+                    <button name="action_save_favorite" type="object"
+                            icon="fa-save" title="Save as favorite"
+                            class="btn-link" invisible="not favorite_name"/>
+                    <button name="action_clear_filters" type="object"
+                            string="Clear all" icon="fa-eraser"
+                            class="btn-link ms-auto"/>
+                    <button name="action_delete_favorite" type="object"
+                            icon="fa-trash" title="Delete favorite"
+                            class="btn-link text-danger" invisible="not favorite_id"
+                            confirm="Delete this favorite filter?"/>
+                </div>
                 <group string="Period">
                     <group>
+                        <field name="date_range"/>
                         <field name="date_from"/>
                     </group>
                     <group>
                         <field name="date_to"/>
+                        <field name="hide_zero_days" widget="boolean_toggle"/>
                     </group>
                 </group>
                 <group string="What to report">
@@ -42,14 +67,6 @@
                            options="{'no_create': True, 'no_quick_create': True}"
                            domain="[('company_id', 'in', company_ids)]"
                            placeholder="Empty = all warehouses of the selected company"/>
-                </group>
-                <group string="Precise time window (optional)">
-                    <group>
-                        <field name="datetime_from"/>
-                    </group>
-                    <group>
-                        <field name="datetime_to"/>
-                    </group>
                 </group>
                 <footer>
                     <button name="action_run_dashboard" type="object"

@@ -173,6 +173,8 @@ class TestStockReport(TransactionCase):
         total = self._totals(lines)
         self.assertEqual(total.scraps, -2)
         self.assertEqual(total.adjustments, -10)
+        summary_days = self.env['stock.report.line']._build_summary()[0]['days']
+        self.assertEqual(summary_days[-1]['scraps_shown'], -2)
 
     def test_manufacture_and_unbuild(self):
         # a real unbuild record for the unbuild_id anchor
@@ -592,7 +594,7 @@ class TestStockReport(TransactionCase):
             self.assertNotIn('Products', info)
             self.assertNotIn('Bills of Materials', info)
             self.assertIn(
-                date.today().strftime('%d-%b-%Y'), info['Period'])
+                date.today().strftime('%d/%m/%Y'), info['Period'])
             self.assertTrue(info['Warehouses'].startswith('All warehouses'))
             self.assertIn(self.env.user.name, info['Generated'])
         # products picked directly: listed, category not a criterion
@@ -755,6 +757,47 @@ class TestStockReport(TransactionCase):
             self.assertIn('Warehouse: Empty WH', blob)
             self.assertIn('No stock or movement', blob)
 
+    def test_date_range_presets_and_favorites(self):
+        from ..wizard.stock_report_wizard import _range_dates
+        d = date(2026, 11, 18)  # a Wednesday
+        self.assertEqual(
+            _range_dates('this_month', d), (date(2026, 11, 1), date(2026, 11, 30)))
+        self.assertEqual(
+            _range_dates('last_month', d), (date(2026, 10, 1), date(2026, 10, 31)))
+        self.assertEqual(
+            _range_dates('this_quarter', d), (date(2026, 10, 1), date(2026, 12, 31)))
+        self.assertEqual(
+            _range_dates('last_quarter', d), (date(2026, 7, 1), date(2026, 9, 30)))
+        self.assertEqual(
+            _range_dates('this_week', d), (date(2026, 11, 16), date(2026, 11, 22)))
+        self.assertEqual(
+            _range_dates('last_year', d), (date(2025, 1, 1), date(2025, 12, 31)))
+        self.assertEqual(
+            _range_dates('last_7', d), (date(2026, 11, 12), d))
+        wizard = self.env['stock.report.wizard'].create({
+            'date_range': 'last_month',
+            'date_from': date(2026, 10, 1), 'date_to': date(2026, 10, 31),
+            'product_ids': [(6, 0, [self.product.id])],
+            'warehouse_ids': [(6, 0, [self.warehouse.id])],
+            'favorite_name': 'My fav',
+        })
+        wizard.action_save_favorite()
+        fav = wizard.favorite_id
+        self.assertEqual(fav.name, 'My fav')
+        self.assertEqual(fav.date_range, 'last_month')
+        # saving the same name updates instead of duplicating
+        wizard.action_save_favorite()
+        self.assertEqual(
+            self.env['stock.report.favorite'].search_count(
+                [('name', '=', 'My fav')]), 1)
+        other = self.env['stock.report.wizard'].new({'favorite_id': fav.id})
+        other._onchange_favorite_id()
+        self.assertEqual(other.product_ids.ids, self.product.ids)
+        self.assertEqual(other.warehouse_ids.ids, self.warehouse.ids)
+        self.assertEqual(other.date_range, 'last_month')
+        wizard.action_delete_favorite()
+        self.assertFalse(fav.exists())
+
     def test_warehouses_limited_to_selected_companies(self):
         from odoo.exceptions import UserError
         other_company = self.env['res.company'].create({'name': 'Other Co'})
@@ -819,6 +862,10 @@ class TestStockReportDownload(HttpCase):
             self.env.ref('base.user_admin')).get_dashboard_data()
         self.assertEqual(data['run_id'], wizard.id)
         self.assertFalse(data['run_expired'])
+        self.assertEqual(
+            data['filters']['products'], [product.display_name])
+        self.assertEqual(
+            data['filters']['warehouses'], [warehouse.name])
         # vacuumed wizard: dashboard must not offer a dead download link
         wizard.unlink()
         data = self.env['stock.report.line'].with_user(

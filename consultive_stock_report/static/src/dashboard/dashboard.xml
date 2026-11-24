@@ -4,33 +4,34 @@
     <t t-name="consultive_stock_report.StockDashboard">
         <div class="o_stock_dashboard d-flex flex-column h-100" t-ref="root">
             <!-- Header -->
-            <div class="o_stock_dashboard_header d-flex align-items-center justify-content-between flex-wrap gap-2 px-3 py-2 border-bottom">
-                <div>
-                    <h4 class="mb-0 fw-bold">Stock Dashboard</h4>
-                    <span class="text-muted small" t-if="state.data and state.data.filters">
-                        <t t-esc="state.data.filters.date_from"/> →
-                        <t t-esc="state.data.filters.date_to"/>
-                        <t t-if="state.data.warehouses">
-                            · <t t-esc="state.data.warehouses.map(w => w.name).join(', ')"/>
-                        </t>
-                    </span>
+            <div class="o_stock_dashboard_header flex-shrink-0 px-3 py-2 border-bottom">
+                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+                    <div>
+                        <h4 class="mb-0 fw-bold">Stock Dashboard</h4>
+                        <div class="text-muted small" t-if="state.data and state.data.filters">
+                            <span class="fw-semibold">
+                                <t t-esc="fmtDate(state.data.filters.date_from)"/> →
+                                <t t-esc="fmtDate(state.data.filters.date_to)"/>
+                            </span>
+                        </div>
+                    </div>
+                    <div class="btn-group flex-shrink-0" role="group">
+                        <button class="btn btn-primary o_stock_btn" t-on-click="() => this.openFilters()">
+                            <i class="fa fa-filter"/> Filters
+                        </button>
+                        <button class="btn btn-success o_stock_btn" t-on-click="() => this.prepareDownload('summary')">
+                            <i class="fa fa-download"/> Summary Excel
+                        </button>
+                        <button class="btn btn-success o_stock_btn" t-on-click="() => this.prepareDownload('details')">
+                            <i class="fa fa-download"/> Details Excel
+                        </button>
+                    </div>
                 </div>
-                <div class="btn-group" role="group">
-                    <button class="btn btn-primary o_stock_btn" t-on-click="() => this.openFilters()">
-                        <i class="fa fa-filter"/> Filters
-                    </button>
-                    <button class="btn btn-secondary o_stock_btn" t-on-click="() => this.refresh()">
-                        <i class="fa fa-refresh"/> Refresh
-                    </button>
-                    <button class="btn btn-secondary o_stock_btn" t-on-click="() => this.openLines('list')">
-                        <i class="fa fa-table"/> Report Lines
-                    </button>
-                    <button class="btn btn-success o_stock_btn" t-on-click="() => this.prepareDownload('summary')">
-                        <i class="fa fa-download"/> Summary Excel
-                    </button>
-                    <button class="btn btn-success o_stock_btn" t-on-click="() => this.prepareDownload('details')">
-                        <i class="fa fa-download"/> Details Excel
-                    </button>
+                <div class="d-flex flex-wrap gap-1 mt-2" t-if="filterParams.length">
+                    <span t-foreach="filterParams" t-as="p" t-key="p.label"
+                          class="badge bg-light text-dark border fw-normal">
+                        <strong t-esc="p.label"/>: <t t-esc="p.value"/>
+                    </span>
                 </div>
             </div>
 
@@ -69,14 +70,65 @@
                     </div>
 
                     <!-- Charts -->
-                    <div class="d-flex justify-content-end mb-2">
-                        <div class="btn-group btn-group-sm o_stock_period_toggle" role="group">
-                            <button type="button"
-                                    t-attf-class="btn #{state.period === 'day' ? 'btn-primary' : 'btn-outline-primary'}"
-                                    t-on-click="() => this.setPeriod('day')">Day</button>
-                            <button type="button"
-                                    t-attf-class="btn #{state.period === 'month' ? 'btn-primary' : 'btn-outline-primary'}"
-                                    t-on-click="() => this.setPeriod('month')">Month</button>
+                    <div class="d-flex justify-content-end align-items-center flex-wrap gap-2 mb-2">
+                        <div class="position-relative">
+                            <button type="button" class="btn btn-sm btn-outline-secondary"
+                                    t-on-click="() => this.togglePicker()">
+                                <i class="fa fa-calendar me-1"/><t t-esc="rangeButtonLabel"/>
+                            </button>
+                            <t t-if="state.pickerOpen">
+                                <div class="position-fixed top-0 start-0 w-100 h-100" style="z-index: 1040;"
+                                     t-on-click="() => this.togglePicker()"/>
+                                <div class="card shadow position-absolute end-0 mt-1 o_stock_range_picker"
+                                     style="z-index: 1050; min-width: 330px;">
+                                    <div class="list-group list-group-flush">
+                                        <t t-foreach="[['month', 'Month'], ['quarter', 'Quarter'], ['year', 'Year']]"
+                                           t-as="opt" t-key="opt[0]">
+                                            <div class="list-group-item d-flex align-items-center gap-2 py-2"
+                                                 role="button"
+                                                 t-on-click="() => this.selectMode(opt[0])">
+                                                <i t-attf-class="fa fa-check text-success #{state.rangeMode === opt[0] ? '' : 'invisible'}"/>
+                                                <span class="flex-shrink-0" style="width: 4.5rem;" t-esc="opt[1]"/>
+                                                <button type="button" class="btn btn-sm btn-link p-0"
+                                                        t-on-click.stop="() => this.shiftMode(opt[0], -1)">
+                                                    <i class="fa fa-caret-left"/>
+                                                </button>
+                                                <span class="flex-grow-1 text-center" t-esc="pickLabel(opt[0])"/>
+                                                <button type="button" class="btn btn-sm btn-link p-0"
+                                                        t-on-click.stop="() => this.shiftMode(opt[0], 1)">
+                                                    <i class="fa fa-caret-right"/>
+                                                </button>
+                                            </div>
+                                        </t>
+                                        <div class="list-group-item py-2" role="button"
+                                             t-on-click="() => this.selectMode('custom')">
+                                            <i t-attf-class="fa fa-check text-success me-2 #{state.rangeMode === 'custom' ? '' : 'invisible'}"/>Custom Dates
+                                        </div>
+                                        <div class="list-group-item d-flex align-items-center gap-1" t-if="state.rangeMode === 'custom'">
+                                            <input type="date" class="form-control form-control-sm"
+                                                   t-att-value="state.rangeFrom"
+                                                   t-on-change="(ev) => this.setRange('rangeFrom', ev.target.value)"/>
+                                            <span class="text-muted">→</span>
+                                            <input type="date" class="form-control form-control-sm"
+                                                   t-att-value="state.rangeTo"
+                                                   t-on-change="(ev) => this.setRange('rangeTo', ev.target.value)"/>
+                                        </div>
+                                        <div class="list-group-item d-flex align-items-center gap-2 py-2">
+                                            <span class="text-muted small flex-shrink-0">Group by</span>
+                                            <div class="btn-group btn-group-sm flex-grow-1" role="group">
+                                                <button t-foreach="[['day', 'Day'], ['month', 'Month'], ['quarter', 'Quarter']]"
+                                                        t-as="g" t-key="g[0]" type="button"
+                                                        t-attf-class="btn #{state.period === g[0] ? 'btn-primary' : 'btn-outline-primary'}"
+                                                        t-on-click="() => this.setPeriod(g[0])" t-esc="g[1]"/>
+                                            </div>
+                                        </div>
+                                        <div class="list-group-item py-2 text-muted" role="button"
+                                             t-on-click="() => this.clearRange()">
+                                            <i class="fa fa-times me-2"/>Whole period
+                                        </div>
+                                    </div>
+                                </div>
+                            </t>
                         </div>
                     </div>
                     <div class="o_stock_charts row g-3 mb-4">
@@ -97,7 +149,17 @@
                     </div>
 
                     <!-- Warehouse daily tables -->
-                    <div t-foreach="state.data.warehouses" t-as="warehouse"
+                    <div class="d-flex align-items-center gap-2 mb-2" t-if="state.data.warehouses.length > 1">
+                        <label class="fw-semibold mb-0" for="o_stock_wh_select">Warehouse</label>
+                        <select id="o_stock_wh_select" class="form-select form-select-sm w-auto"
+                                t-on-change="(ev) => this.state.whFilter = ev.target.value">
+                            <option value="all" t-att-selected="state.whFilter === 'all'">All warehouses</option>
+                            <option t-foreach="state.data.warehouses" t-as="wh" t-key="wh.id"
+                                    t-att-value="wh.id" t-esc="wh.name"
+                                    t-att-selected="isWhSelected(wh.id)"/>
+                        </select>
+                    </div>
+                    <div t-foreach="visibleWarehouses" t-as="warehouse"
                          t-key="warehouse.id" class="o_stock_wh_block card mb-4">
                         <div class="card-header d-flex align-items-center justify-content-between">
                             <strong>
@@ -108,12 +170,12 @@
                                 Balance: <t t-esc="fmt(warehouse.days.length ? warehouse.days[warehouse.days.length - 1].balance : 0)"/>
                             </span>
                         </div>
-                        <div class="table-responsive">
+                        <div class="table-responsive o_stock_table_scroll">
                             <table class="table table-sm table-hover o_stock_daily_table mb-0">
                                 <thead>
                                     <tr>
                                         <th>#</th>
-                                        <th>Date</th>
+                                        <th t-esc="state.period === 'day' ? 'Date' : (state.period === 'month' ? 'Month' : 'Quarter')"/>
                                         <th class="text-end">Opening Balance</th>
                                         <th class="text-end">Net Purchase</th>
                                         <th class="text-end">Net Manufacture</th>
@@ -125,9 +187,9 @@
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    <tr t-foreach="warehouse.days" t-as="day" t-key="day.date">
+                                    <tr t-foreach="tableRows(warehouse)" t-as="day" t-key="day.key">
                                         <td t-esc="day_index + 1"/>
-                                        <td t-esc="day.date"/>
+                                        <td t-esc="day.label"/>
                                         <td class="text-end" t-esc="fmt(day.opening_balance)"/>
                                         <td class="text-end" t-esc="fmt(day.net_purchase)"/>
                                         <td class="text-end" t-esc="fmt(day.net_manufacture)"/>
@@ -137,7 +199,7 @@
                                         <td class="text-end" t-esc="fmt(day.other_transfers)"/>
                                         <td class="text-end fw-bold" t-esc="fmt(day.balance)"/>
                                     </tr>
-                                    <tr t-if="!warehouse.days.length">
+                                    <tr t-if="!tableRows(warehouse).length">
                                         <td colspan="10" class="text-center text-muted py-3">
                                             No movements in this period
                                         </td>
