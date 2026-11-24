@@ -33,8 +33,11 @@ export class StockDashboard extends Component {
             period: "day",
             rangeFrom: "",
             rangeMode: "",
+            quick: "",
             anchor: "",
             pickerOpen: false,
+            balanceType: "line",
+            updatedAt: null,
             rangeTo: "",
             whFilter: "all",
         });
@@ -51,7 +54,7 @@ export class StockDashboard extends Component {
                     this.renderAllCharts();
                 }
             },
-            () => [this.state.data, this.state.period, this.state.rangeFrom, this.state.rangeTo]
+            () => [this.state.data, this.state.period, this.state.rangeFrom, this.state.rangeTo, this.state.balanceType]
         );
         onWillUnmount(() => this.destroyCharts());
     }
@@ -62,6 +65,7 @@ export class StockDashboard extends Component {
             this.state.data = await this.orm.call(
                 "stock.report.line", "get_dashboard_data", [], {});
             this.state.error = "";
+            this.state.updatedAt = new Date();
         } catch (error) {
             this.state.error = error?.data?.message || String(error);
             this.state.data = null;
@@ -90,24 +94,98 @@ export class StockDashboard extends Component {
         return formatted === "-0" ? "0" : formatted;
     }
 
+    /** Per-date totals of all warehouses, limited to the chosen range. */
+    get dailyTotals() {
+        const byDate = new Map();
+        for (const wh of this.state.data?.warehouses || []) {
+            for (const d of this.rangeDays(wh)) {
+                let row = byDate.get(d.date);
+                if (!row) {
+                    row = { date: d.date };
+                    byDate.set(d.date, row);
+                }
+                for (const k of ["opening_balance", "balance", ...FLOW_BUCKETS]) {
+                    row[k] = (row[k] || 0) + (d[k] || 0);
+                }
+            }
+        }
+        return [...byDate.values()].sort((x, y) => (x.date < y.date ? -1 : 1));
+    }
+
+    /** Inline SVG sparkline paths (viewBox 0 0 100 32) for a list of numbers. */
+    sparkPaths(values) {
+        if (values.length < 2) {
+            return { line: "", area: "" };
+        }
+        const min = Math.min(...values);
+        const max = Math.max(...values);
+        const span = max - min || 1;
+        const pts = values.map((v, i) => [
+            (i / (values.length - 1)) * 100,
+            30 - ((v - min) / span) * 26,
+        ]);
+        const line = pts.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
+        return { line, area: `${line} L100,32 L0,32 Z` };
+    }
+
     get kpiCards() {
-        const kpis = this.state.data?.kpis || {};
-        const sum = (...keys) => keys.reduce((a, k) => a + (kpis[k] || 0), 0);
-        // Server values are signed (+ in / - out); outflow cards are shown
-        // as positive magnitudes, like the report spec.
-        // Transfers include internal transfers, inventory adjustments and
-        // repair orders, so the cards add up to the closing balance.
-        return [
-            { label: _t("Opening Balance"), value: kpis.opening_balance || 0, color: "o_stock_grey" },
-            { label: _t("Purchase"), value: sum("purchase", "purchase_return"), color: "o_stock_blue" },
-            { label: _t("Manufacturing"), value: sum("manufacture_in", "unbuild"), color: "o_stock_teal" },
-            { label: _t("Transfer In"), value: sum("internal_in", "adjustment_in", "repair_in"), color: "o_stock_green" },
-            { label: _t("Sales"), value: -sum("sales", "sales_return"), color: "o_stock_purple" },
-            { label: _t("Consumption"), value: -sum("mo_component", "mo_component_return"), color: "o_stock_orange" },
-            { label: _t("Transfer Out"), value: -sum("internal_out", "adjustment_out", "repair_out"), color: "o_stock_brown" },
-            { label: _t("Scraps"), value: -sum("scraps"), color: "o_stock_red" },
-            { label: _t("Closing Balance"), value: kpis.balance || 0, color: "o_stock_grey" },
+        const days = this.dailyTotals;
+        const sum = (d, keys) => keys.reduce((a, k) => a + (d[k] || 0), 0);
+        const defs = [
+            { label: _t("Opening Balance"), icon: "fa-balance-scale", tone: "slate", agg: "first", fn: (d) => d.opening_balance || 0 },
+            { label: _t("Purchase"), icon: "fa-shopping-cart", tone: "blue", fn: (d) => sum(d, ["purchase", "purchase_return"]) },
+            { label: _t("Manufacturing"), icon: "fa-industry", tone: "teal", fn: (d) => sum(d, ["manufacture_in", "unbuild"]) },
+            { label: _t("Transfer In"), icon: "fa-exchange", tone: "green", fn: (d) => sum(d, ["internal_in", "adjustment_in", "repair_in"]) },
+            { label: _t("Sales"), icon: "fa-tags", tone: "purple", fn: (d) => -sum(d, ["sales", "sales_return"]) },
+            { label: _t("Consumption"), icon: "fa-cubes", tone: "orange", fn: (d) => -sum(d, ["mo_component", "mo_component_return"]) },
+            { label: _t("Transfer Out"), icon: "fa-share-square-o", tone: "brown", fn: (d) => -sum(d, ["internal_out", "adjustment_out", "repair_out"]) },
+            { label: _t("Scraps"), icon: "fa-trash", tone: "red", fn: (d) => -(d.scraps || 0) },
+            { label: _t("Closing Balance"), icon: "fa-cube", tone: "indigo", agg: "last", fn: (d) => d.balance || 0 },
         ];
+        return defs.map((def) => {
+            const series = days.map(def.fn);
+            let value = 0;
+            if (series.length) {
+                value = def.agg === "first" ? series[0]
+                    : def.agg === "last" ? series[series.length - 1]
+                        : series.reduce((a, v) => a + v, 0);
+            }
+            let spark = series;
+            if (!def.agg) { // cumulative shape reads better for flows
+                let run = 0;
+                spark = series.map((v) => (run += v));
+            }
+            return { label: def.label, icon: def.icon, tone: def.tone, value, spark: this.sparkPaths(spark) };
+        });
+    }
+
+    /** 1M / 3M / 6M / 1Y / All shortcuts, counted back from the report end. */
+    setQuick(value) {
+        const months = Number(value);
+        const f = this.state.data?.filters;
+        if (!months || !f) {
+            this.clearRange();
+            this.state.quick = "";
+            return;
+        }
+        const [y, m, d] = f.date_to.split("-").map(Number);
+        const start = new Date(Date.UTC(y, m - 1 - months, d + 1));
+        const from = start.toISOString().slice(0, 10);
+        this.state.rangeFrom = from < f.date_from ? f.date_from : from;
+        this.state.rangeTo = f.date_to;
+        this.state.rangeMode = "custom";
+        this.state.quick = String(months);
+    }
+
+    get updatedLabel() {
+        const d = this.state.updatedAt;
+        return d ? d.toLocaleString(undefined, {
+            day: "2-digit", month: "short", year: "numeric",
+            hour: "2-digit", minute: "2-digit" }) : "";
+    }
+
+    setBalanceType(type) {
+        this.state.balanceType = type;
     }
 
     isWhSelected(id) {
@@ -255,6 +333,7 @@ export class StockDashboard extends Component {
     }
 
     selectMode(mode) {
+        this.state.quick = "";
         this.state.rangeMode = mode;
         if (mode === "custom") {
             if (!this.state.rangeFrom) {
@@ -279,11 +358,13 @@ export class StockDashboard extends Component {
     }
 
     setRange(field, value) {
+        this.state.quick = "";
         this.state[field] = value || "";
         this.state.rangeMode = "custom";
     }
 
     clearRange() {
+        this.state.quick = "";
         this.state.rangeFrom = "";
         this.state.rangeTo = "";
         this.state.rangeMode = "";
@@ -414,11 +495,7 @@ export class StockDashboard extends Component {
             interaction: { mode: "index", intersect: false },
             animation: { duration: 500 },
             plugins: {
-                title: {
-                    display: true, text: title, color: theme.text,
-                    align: "start", font: { size: 14, weight: "600" },
-                    padding: { bottom: 12 },
-                },
+                title: { display: false, text: title },
                 legend: {
                     position: "bottom",
                     labels: {
@@ -462,12 +539,14 @@ export class StockDashboard extends Component {
             const gradient = ctx.createLinearGradient(0, 0, 0, 300);
             gradient.addColorStop(0, color + "55");
             gradient.addColorStop(1, color + "00");
+            const type = this.state.balanceType;
             return {
                 label: wh.name,
                 data: wh.data,
                 borderColor: color,
-                backgroundColor: gradient,
-                fill: true,
+                backgroundColor: type === "bar" ? color + "cc" : gradient,
+                borderRadius: type === "bar" ? 6 : 0,
+                fill: type === "area",
                 tension: 0.35,
                 borderWidth: 2.5,
                 pointRadius: labels.length > 45 ? 0 : 3,
@@ -480,7 +559,8 @@ export class StockDashboard extends Component {
                 ? _t("Daily Balance per Warehouse")
                 : _t("Period-end Balance per Warehouse"));
         this.charts.push(new Chart(canvas, {
-            type: "line", data: { labels, datasets }, options,
+            type: this.state.balanceType === "bar" ? "bar" : "line",
+            data: { labels, datasets }, options,
         }));
     }
 

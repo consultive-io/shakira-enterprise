@@ -1,71 +1,111 @@
 // Stock Dashboard styles
 
 .o_stock_dashboard {
-    background-color: #f8f9fa;
+    background: linear-gradient(135deg, #f5f3ff 0%, #f8f9fc 45%, #eef2ff 100%);
+    --st-primary: #6d28d9;
+    --st-primary-soft: #ede9fe;
 }
 
 .o_stock_dashboard_header {
-    background-color: $white;
-    min-height: 56px;
+    background: transparent;
+
+    .o_stock_logo {
+        width: 56px; height: 56px; border-radius: 16px;
+        display: flex; align-items: center; justify-content: center;
+        font-size: 1.6rem; color: var(--st-primary);
+        background: var(--st-primary-soft);
+        box-shadow: 0 4px 12px rgba(109, 40, 217, 0.15);
+    }
 
     .o_stock_btn {
-        i {
-            margin-inline-end: 0.25rem;
-        }
+        border-radius: 12px; font-weight: 600; padding: 0.45rem 0.9rem;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+        i { margin-inline-end: 0.3rem; }
     }
+    .o_stock_btn_soft { background: #fff; color: #374151; }
+    .o_stock_btn_primary { background: var(--st-primary); color: #fff; border: 0; }
+}
+
+.o_stock_chips {
+    display: inline-flex; gap: 2px; padding: 4px; background: #fff;
+    border-radius: 14px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+
+    .o_stock_chip {
+        border: 0; background: transparent; color: #6b7280;
+        font-weight: 600; font-size: 0.85rem;
+        padding: 0.3rem 0.8rem; border-radius: 10px;
+        &:hover { background: #f3f4f6; }
+        &.active { background: var(--st-primary); color: #fff; }
+    }
+}
+
+.o_stock_tag {
+    background: #fff; border: 1px solid #e5e7eb; border-radius: 999px;
+    padding: 0.2rem 0.75rem; font-size: 0.8rem; color: #374151;
+}
+
+.o_stock_panel {
+    background: #fff; border-radius: 18px; padding: 1.1rem 1.25rem;
+    box-shadow: 0 2px 10px rgba(79, 70, 229, 0.07);
+}
+
+.o_stock_pill {
+    background: var(--st-primary-soft); color: var(--st-primary);
+    font-weight: 600; border-radius: 10px; padding: 0.25rem 0.7rem;
+}
+
+.o_stock_footer {
+    background: linear-gradient(90deg, #f3f0ff, #eef2ff);
+    font-size: 0.85rem;
 }
 
 .o_stock_kpi_grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
     gap: 0.75rem;
 }
 
 .o_stock_kpi_card {
-    border-radius: 0.5rem;
-    padding: 0.9rem 1rem;
-    color: #fff;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+    position: relative; overflow: hidden; border-radius: 18px;
+    padding: 0.9rem 1rem 2.6rem; background: #fff;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
+    --tone: #6b7280; --tone-bg: #f3f4f6;
+    background: linear-gradient(160deg, var(--tone-bg), #fff 75%);
 
+    .o_stock_kpi_icon {
+        width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0;
+        display: inline-flex; align-items: center; justify-content: center;
+        color: var(--tone); background: #fff;
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
+    }
     .o_stock_kpi_label {
-        font-size: 0.8rem;
-        opacity: 0.85;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
+        font-size: 0.85rem; font-weight: 600; color: var(--tone);
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
-
     .o_stock_kpi_value {
-        font-size: 1.4rem;
-        font-weight: 700;
-        margin-top: 0.2rem;
+        font-size: 1.7rem; font-weight: 800; margin-top: 0.45rem;
+        color: #111827; line-height: 1.1;
     }
-}
-
-.o_stock_kpi_o_stock_grey    { background-color: #6c757d; }
-.o_stock_kpi_o_stock_blue    { background-color: #0d6efd; }
-.o_stock_kpi_o_stock_teal    { background-color: #20c997; }
-.o_stock_kpi_o_stock_orange  { background-color: #fd7e14; }
-.o_stock_kpi_o_stock_purple  { background-color: #6f42c1; }
-.o_stock_kpi_o_stock_red     { background-color: #dc3545; }
-.o_stock_kpi_o_stock_brown   { background-color: #8b5a2b; }
-.o_stock_kpi_o_stock_green   { background-color: #198754; }
-
-.o_stock_chart_card {
-    border: none;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-
-    canvas {
-        max-height: none;
+    .o_stock_spark {
+        position: absolute; left: 0; right: 0; bottom: 0;
+        width: 100%; height: 38px;
+        .line { fill: none; stroke: var(--tone); stroke-width: 1.8; vector-effect: non-scaling-stroke; }
+        .area { fill: var(--tone); opacity: 0.12; stroke: none; }
     }
+    &.tone_slate  { --tone: #475569; --tone-bg: #e8edf3; }
+    &.tone_blue   { --tone: #2563eb; --tone-bg: #e3edff; }
+    &.tone_teal   { --tone: #0d9488; --tone-bg: #dcf7f1; }
+    &.tone_green  { --tone: #16a34a; --tone-bg: #e0f6e6; }
+    &.tone_purple { --tone: #7c3aed; --tone-bg: #eee8ff; }
+    &.tone_orange { --tone: #ea580c; --tone-bg: #ffe9d9; }
+    &.tone_brown  { --tone: #92602a; --tone-bg: #f6e9da; }
+    &.tone_red    { --tone: #dc2626; --tone-bg: #ffe2e2; }
+    &.tone_indigo { --tone: #4f46e5; --tone-bg: #e5e7ff; }
 }
 
 .o_stock_wh_block {
-    border: none;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-
-    .card-header {
-        background-color: #eef2f7;
+    .o_stock_daily_table {
+        tbody tr:nth-child(even) { background: #fafafe; }
     }
 }
 
