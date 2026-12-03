@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_order_form_inherit_three_way_match" model="ir.ui.view">
+        <field name="name">sale.order.form.three.way.match</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_order_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <button name="action_view_three_way_anomalies" type="object"
+                        class="oe_stat_button text-danger" icon="fa-exclamation-triangle"
+                        invisible="three_way_anomaly_count == 0"
+                        groups="sales_team.group_sale_salesman">
+                    <field name="three_way_anomaly_count" widget="statinfo" string="Mismatches"/>
+                </button>
+            </xpath>
+        </field>
+    </record>
+</odoo>

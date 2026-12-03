@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="sale_match_ignore_wizard_form" model="ir.ui.view">
+        <field name="name">sale.match.ignore.wizard.form</field>
+        <field name="model">sale.match.ignore.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Ignore Mismatch">
+                <div class="alert alert-info" role="alert">
+                    <field name="line_count" class="oe_inline" readonly="1"/> line(s) will be hidden from the
+                    three-way match dashboard. If any of their ordered, delivered or invoiced quantities
+                    change later, they will show up again.
+                </div>
+                <group>
+                    <field name="line_ids" invisible="1"/>
+                    <field name="reason" placeholder="e.g. Customer accepted short shipment, credit note agreed..."/>
+                </group>
+                <footer>
+                    <button name="action_confirm" type="object" string="Ignore" class="btn-primary" data-hotkey="q"/>
+                    <button string="Cancel" special="cancel" data-hotkey="x"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

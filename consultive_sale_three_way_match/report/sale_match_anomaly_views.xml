@@ -1,0 +1,239 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- ============================== LIST ============================== -->
+    <record id="sale_match_anomaly_view_list" model="ir.ui.view">
+        <field name="name">sale.match.anomaly.list</field>
+        <field name="model">sale.match.anomaly</field>
+        <field name="arch" type="xml">
+            <list string="Three-Way Match" create="0" edit="0" delete="0"
+                  decoration-muted="is_ignored">
+                <header>
+                    <button name="action_ignore" type="object" string="Ignore"/>
+                    <button name="action_unignore" type="object" string="Un-ignore"/>
+                </header>
+                <field name="date_order" widget="date" optional="show"/>
+                <field name="order_id"/>
+                <field name="partner_id" optional="show"/>
+                <field name="user_id" widget="many2one_avatar_user" optional="show"/>
+                <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+                <field name="product_id"/>
+                <field name="product_type" optional="hide"/>
+                <field name="qty_ordered" sum="Total"/>
+                <field name="qty_delivered" sum="Total"/>
+                <field name="qty_invoiced" sum="Total"/>
+                <field name="product_uom_id" groups="uom.group_uom" optional="show" string="Unit"/>
+                <field name="diff_delivered" optional="hide"/>
+                <field name="diff_invoiced" optional="hide"/>
+                <field name="diff_invoiced_delivered" optional="hide"/>
+                <field name="delivery_status" widget="badge" optional="show"
+                       decoration-success="delivery_status == 'match'"
+                       decoration-danger="delivery_status == 'over'"
+                       decoration-warning="delivery_status == 'under'"/>
+                <field name="invoice_status" widget="badge" optional="show"
+                       decoration-success="invoice_status == 'match'"
+                       decoration-danger="invoice_status == 'over'"
+                       decoration-warning="invoice_status == 'under'"/>
+                <field name="invoice_delivery_status" widget="badge" optional="show"
+                       decoration-success="invoice_delivery_status == 'match'"
+                       decoration-danger="invoice_delivery_status == 'over'"
+                       decoration-warning="invoice_delivery_status == 'under'"/>
+                <field name="is_ignored" optional="hide"/>
+                <field name="ignore_reason" optional="hide"/>
+                <field name="ignored_by_id" optional="hide"/>
+                <field name="order_line_id" widget="three_way_open_order"
+                       string="Open Sales Order" nolabel="1" optional="show"/>
+            </list>
+        </field>
+    </record>
+
+    <!-- ============================== FORM ============================== -->
+    <record id="sale_match_anomaly_view_form" model="ir.ui.view">
+        <field name="name">sale.match.anomaly.form</field>
+        <field name="model">sale.match.anomaly</field>
+        <field name="arch" type="xml">
+            <form string="Three-Way Match" create="0" edit="0" delete="0">
+                <header>
+                    <button name="action_ignore" type="object" string="Ignore"
+                            class="btn-primary" invisible="is_ignored or not has_anomaly"/>
+                    <button name="action_unignore" type="object" string="Un-ignore"
+                            invisible="not is_ignored"/>
+                    <button name="action_open_order" type="object" string="Open Sales Order"/>
+                </header>
+                <sheet>
+                    <widget name="web_ribbon" title="Ignored" bg_color="text-bg-secondary"
+                            invisible="not is_ignored"/>
+                    <widget name="web_ribbon" title="Matched" bg_color="text-bg-success"
+                            invisible="has_anomaly"/>
+                    <div class="oe_title">
+                        <h1><field name="order_id"/></h1>
+                        <h3><field name="product_id"/></h3>
+                    </div>
+                    <group>
+                        <group string="Order">
+                            <field name="partner_id"/>
+                            <field name="date_order"/>
+                            <field name="user_id"/>
+                            <field name="team_id"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                            <field name="has_anomaly" invisible="1"/>
+                            <field name="is_ignored" invisible="1"/>
+                        </group>
+                        <group string="Quantities">
+                            <field name="qty_ordered"/>
+                            <field name="qty_delivered"/>
+                            <field name="qty_invoiced"/>
+                            <field name="product_uom_id" groups="uom.group_uom" string="Unit"/>
+                        </group>
+                        <group string="Comparison">
+                            <label for="delivery_status"/>
+                            <div class="o_row">
+                                <field name="delivery_status" widget="badge"
+                                       decoration-success="delivery_status == 'match'"
+                                       decoration-danger="delivery_status == 'over'"
+                                       decoration-warning="delivery_status == 'under'"/>
+                                <field name="diff_delivered"/>
+                            </div>
+                            <label for="invoice_status"/>
+                            <div class="o_row">
+                                <field name="invoice_status" widget="badge"
+                                       decoration-success="invoice_status == 'match'"
+                                       decoration-danger="invoice_status == 'over'"
+                                       decoration-warning="invoice_status == 'under'"/>
+                                <field name="diff_invoiced"/>
+                            </div>
+                            <label for="invoice_delivery_status"/>
+                            <div class="o_row">
+                                <field name="invoice_delivery_status" widget="badge"
+                                       decoration-success="invoice_delivery_status == 'match'"
+                                       decoration-danger="invoice_delivery_status == 'over'"
+                                       decoration-warning="invoice_delivery_status == 'under'"/>
+                                <field name="diff_invoiced_delivered"/>
+                            </div>
+                        </group>
+                        <group string="Ignore" invisible="not ignored_by_id">
+                            <field name="ignored_by_id"/>
+                            <field name="ignored_on"/>
+                            <field name="ignore_reason"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- ============================== PIVOT ============================= -->
+    <record id="sale_match_anomaly_view_pivot" model="ir.ui.view">
+        <field name="name">sale.match.anomaly.pivot</field>
+        <field name="model">sale.match.anomaly</field>
+        <field name="arch" type="xml">
+            <pivot string="Three-Way Match" sample="1">
+                <field name="user_id" type="row"/>
+                <field name="delivery_status" type="col"/>
+                <field name="qty_ordered" type="measure"/>
+                <field name="qty_delivered" type="measure"/>
+                <field name="qty_invoiced" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <!-- ============================== GRAPH ============================= -->
+    <record id="sale_match_anomaly_view_graph" model="ir.ui.view">
+        <field name="name">sale.match.anomaly.graph</field>
+        <field name="model">sale.match.anomaly</field>
+        <field name="arch" type="xml">
+            <graph string="Three-Way Match" type="bar" stacked="1" sample="1">
+                <field name="user_id"/>
+                <field name="invoice_status"/>
+            </graph>
+        </field>
+    </record>
+
+    <!-- ============================== SEARCH ============================ -->
+    <record id="sale_match_anomaly_view_search" model="ir.ui.view">
+        <field name="name">sale.match.anomaly.search</field>
+        <field name="model">sale.match.anomaly</field>
+        <field name="arch" type="xml">
+            <search string="Three-Way Match">
+                <field name="order_id"/>
+                <field name="partner_id" operator="child_of"/>
+                <field name="product_id"/>
+                <field name="user_id"/>
+                <field name="team_id"/>
+
+                <filter string="My Orders" name="my" domain="[('user_id', '=', uid)]"/>
+                <separator/>
+                <filter string="Anomalies" name="anomalies" domain="[('has_anomaly', '=', True)]"/>
+                <filter string="Fully Matched" name="matched" domain="[('has_anomaly', '=', False)]"/>
+                <separator/>
+                <filter string="Order ≠ Delivery" name="mm_od" domain="[('mismatch_order_delivery', '=', True)]"/>
+                <filter string="Order ≠ Invoice" name="mm_oi" domain="[('mismatch_order_invoice', '=', True)]"/>
+                <filter string="Delivery ≠ Invoice" name="mm_di" domain="[('mismatch_delivery_invoice', '=', True)]"/>
+                <separator/>
+                <filter string="Delivered &gt; Ordered" name="del_over" domain="[('delivery_status', '=', 'over')]"/>
+                <filter string="Delivered &lt; Ordered" name="del_under" domain="[('delivery_status', '=', 'under')]"/>
+                <filter string="Delivered = Ordered" name="del_match" domain="[('delivery_status', '=', 'match')]"/>
+                <separator/>
+                <filter string="Invoiced &gt; Ordered" name="inv_over" domain="[('invoice_status', '=', 'over')]"/>
+                <filter string="Invoiced &lt; Ordered" name="inv_under" domain="[('invoice_status', '=', 'under')]"/>
+                <filter string="Invoiced = Ordered" name="inv_match" domain="[('invoice_status', '=', 'match')]"/>
+                <separator/>
+                <filter string="Invoiced &gt; Delivered" name="invdel_over" domain="[('invoice_delivery_status', '=', 'over')]"/>
+                <filter string="Invoiced &lt; Delivered" name="invdel_under" domain="[('invoice_delivery_status', '=', 'under')]"/>
+                <filter string="Invoiced = Delivered" name="invdel_match" domain="[('invoice_delivery_status', '=', 'match')]"/>
+                <separator/>
+                <filter string="Goods" name="goods" domain="[('product_type', '=', 'consu')]"/>
+                <filter string="Services" name="services" domain="[('product_type', '=', 'service')]"/>
+                <separator/>
+                <filter string="Not Ignored" name="not_ignored" domain="[('is_ignored', '=', False)]"/>
+                <filter string="Ignored" name="ignored" domain="[('is_ignored', '=', True)]"/>
+                <separator/>
+                <filter string="Order Date" name="filter_date_order" date="date_order"/>
+
+                <group>
+                    <filter string="Sales Order" name="group_order" context="{'group_by': 'order_id'}"/>
+                    <filter string="Customer" name="group_partner" context="{'group_by': 'partner_id'}"/>
+                    <filter string="Salesperson" name="group_user" context="{'group_by': 'user_id'}"/>
+                    <filter string="Product" name="group_product" context="{'group_by': 'product_id'}"/>
+                    <filter string="Delivered vs Ordered" name="group_del" context="{'group_by': 'delivery_status'}"/>
+                    <filter string="Invoiced vs Ordered" name="group_inv" context="{'group_by': 'invoice_status'}"/>
+                    <filter string="Invoiced vs Delivered" name="group_invdel" context="{'group_by': 'invoice_delivery_status'}"/>
+                    <filter string="Order Date" name="group_date" context="{'group_by': 'date_order:month'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <!-- ============================== ACTION / MENU ===================== -->
+    <record id="action_sale_match_anomaly" model="ir.actions.act_window">
+        <field name="name">Three-Way Match</field>
+        <field name="res_model">sale.match.anomaly</field>
+        <field name="view_mode">list,pivot,graph,form</field>
+        <field name="search_view_id" ref="sale_match_anomaly_view_search"/>
+        <field name="context">{
+            'search_default_my': 1,
+            'search_default_anomalies': 1,
+            'search_default_not_ignored': 1,
+            'search_default_goods': 1,
+        }</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No mismatches found</p>
+            <p>Ordered, delivered and invoiced quantities agree on every confirmed sales order line
+               that matches your filters.</p>
+        </field>
+    </record>
+
+    <record id="action_sale_match_anomaly_view_list" model="ir.actions.act_window.view">
+        <field name="sequence">1</field>
+        <field name="view_mode">list</field>
+        <field name="view_id" ref="sale_match_anomaly_view_list"/>
+        <field name="act_window_id" ref="action_sale_match_anomaly"/>
+    </record>
+
+    <menuitem id="menu_sale_match_anomaly"
+              name="Three-Way Match"
+              parent="sale.sale_order_menu"
+              action="action_sale_match_anomaly"
+              groups="sales_team.group_sale_salesman"
+              sequence="25"/>
+</odoo>
