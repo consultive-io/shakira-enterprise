@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="account_tag_adj_PPE_sale" model="account.account.tag">
+        <field name="name">Cash Flow: adj PPE sale</field>
+        <field name="applicability">accounts</field>
+    </record>
+    <record id="account_tag_adj_ROU_sale" model="account.account.tag">
+        <field name="name">Cash Flow: adj ROU sale</field>
+        <field name="applicability">accounts</field>
+    </record>
+    <record id="account_tag_adj_depreciation_and_amortization" model="account.account.tag">
+        <field name="name">Cash Flow: adj depreciation and amortization</field>
+        <field name="applicability">accounts</field>
+    </record>
+    <record id="account_tag_adj_fin_instr_sale" model="account.account.tag">
+        <field name="name">Cash Flow: adj fin instr sale</field>
+        <field name="applicability">accounts</field>
+    </record>
+    <record id="account_tag_adj_intangible_asset" model="account.account.tag">
+        <field name="name">Cash Flow: adj intangible asset</field>
+        <field name="applicability">accounts</field>
+    </record>
+    <record id="account_tag_adj_net_fin_result" model="account.account.tag">
+        <field name="name">Cash Flow: adj net fin result</field>
+        <field name="applicability">accounts</field>
+    </record>
+    <record id="account_tag_adj_provisions" model="account.account.tag">
+        <field name="name">Cash Flow: adj provisions</field>
+        <field name="applicability">accounts</field>
+    </record>
+    <record id="account_tag_adj_unrealized_forex" model="account.account.tag">
+        <field name="name">Cash Flow: adj unrealized forex</field>
+        <field name="applicability">accounts</field>
+    </record>
+    <record id="account_tag_fin_borrowings_lt" model="account.account.tag">
+        <field name="name">Cash Flow: fin borrowings lt</field>
+        <field name="applicability">accounts</field>
+    </record>
+    <record id="account_tag_fin_borrowings_st" model="account.account.tag">
+        <field name="name">Cash Flow: fin borrowings st</field>
+        <field name="applicability">accounts</field>
+    </record>
+    <record id="account_tag_fin_dividends" model="account.account.tag">
+        <field name="name">Cash Flow: fin dividends</field>
+        <field name="applicability">accounts</field>
+    </record>
+    <record id="account_tag_fin_lease" model="account.account.tag">
+        <field name="name">Cash Flow: fin lease</field>
+        <field name="applicability">accounts</field>
+    </record>
+    <record id="account_tag_fin_recov_adv" model="account.account.tag">
+        <field name="name">Cash Flow: fin recov adv</field>
+        <field name="applicability">accounts</field>
+    </record>
+    <record id="account_tag_fin_share_issuance" model="account.account.tag">
+        <field name="name">Cash Flow: fin share issuance</field>
+        <field name="applicability">accounts</field>
+    </record>
+    <record id="account_tag_inv_cash_advances" model="account.account.tag">
+        <field name="name">Cash Flow: inv cash advances</field>
+        <field name="applicability">accounts</field>
+    </record>
+    <record id="account_tag_inv_interest_received" model="account.account.tag">
+        <field name="name">Cash Flow: inv interest received</field>
+        <field name="applicability">accounts</field>
+    </record>
+    <record id="account_tag_op_income_tax_paid_received" model="account.account.tag">
+        <field name="name">Cash Flow: op income tax paid received</field>
+        <field name="applicability">accounts</field>
+    </record>
+    <record id="account_tag_op_interest_paid" model="account.account.tag">
+        <field name="name">Cash Flow: op interest paid</field>
+        <field name="applicability">accounts</field>
+    </record>
+    <record id="account_tag_wcap_deferred_revenue" model="account.account.tag">
+        <field name="name">Cash Flow: wcap deferred revenue</field>
+        <field name="applicability">accounts</field>
+    </record>
+    <record id="account_tag_wcap_inventory" model="account.account.tag">
+        <field name="name">Cash Flow: wcap inventory</field>
+        <field name="applicability">accounts</field>
+    </record>
+    <record id="account_tag_wcap_other_payable" model="account.account.tag">
+        <field name="name">Cash Flow: wcap other payable</field>
+        <field name="applicability">accounts</field>
+    </record>
+    <record id="account_tag_wcap_other_receivable" model="account.account.tag">
+        <field name="name">Cash Flow: wcap other receivable</field>
+        <field name="applicability">accounts</field>
+    </record>
+    <record id="account_tag_wcap_trade_payable" model="account.account.tag">
+        <field name="name">Cash Flow: wcap trade payable</field>
+        <field name="applicability">accounts</field>
+    </record>
+    <record id="account_tag_wcap_trade_receivable" model="account.account.tag">
+        <field name="name">Cash Flow: wcap trade receivable</field>
+        <field name="applicability">accounts</field>
+    </record>
+</odoo>
