@@ -30,8 +30,8 @@ Works on Odoo 19 Community and Enterprise (depends only on ``sale``).
     ],
     'assets': {
         'web.assets_backend': [
-            'sale_three_way_match/static/src/js/open_order_field.js',
-            'sale_three_way_match/static/src/js/open_order_field.xml',
+            'consultive_sale_three_way_match/static/src/js/open_order_field.js',
+            'consultive_sale_three_way_match/static/src/js/open_order_field.xml',
         ],
     },
     'installable': True,

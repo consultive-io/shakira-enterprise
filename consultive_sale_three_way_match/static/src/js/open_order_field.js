@@ -4,27 +4,28 @@ import { useService } from "@web/core/utils/hooks";
 import { standardFieldProps } from "@web/views/fields/standard_field_props";
 
 export class ThreeWayOpenOrderField extends Component {
-    static template = "sale_three_way_match.ThreeWayOpenOrderField";
+    static template = "consultive_sale_three_way_match.ThreeWayOpenOrderField";
     static props = { ...standardFieldProps };
 
     setup() {
-        this.orm = useService("orm");
         this.action = useService("action");
     }
 
     async onClick(ev) {
+        ev.preventDefault();
         ev.stopPropagation();
-        if (!this.props.record.resId) {
+        const order = this.props.record.data.order_id;
+        const orderId = Array.isArray(order) ? order[0] : order && (order.id || order.resId);
+        if (!orderId) {
             return;
         }
-        const action = await this.orm.call(
-            this.props.record.resModel,
-            "action_open_order",
-            [[this.props.record.resId]]
-        );
-        if (action) {
-            await this.action.doAction(action);
-        }
+        await this.action.doAction({
+            type: "ir.actions.act_window",
+            res_model: "sale.order",
+            res_id: orderId,
+            views: [[false, "form"]],
+            target: "current",
+        });
     }
 }
 

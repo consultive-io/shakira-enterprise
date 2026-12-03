@@ -24,7 +24,7 @@ class SaleOrder(models.Model):
     def action_view_three_way_anomalies(self):
         self.ensure_one()
         action = self.env['ir.actions.act_window']._for_xml_id(
-            'sale_three_way_match.action_sale_match_anomaly')
+            'consultive_sale_three_way_match.action_sale_match_anomaly')
         action['domain'] = [('order_id', '=', self.id)]
         action['context'] = {'search_default_anomalies': 1, 'search_default_not_ignored': 1,
                              'search_default_goods': 1}
