@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="rule_bom_inv_report_line_user_company" model="ir.rule">
+        <field name="name">BoM Inv Report Line: User &amp; Active Companies</field>
+        <field name="model_id" ref="model_bom_inv_report_line"/>
+        <field name="domain_force">[('user_id', '=', user.id), ('company_id', 'in', company_ids)]</field>
+        <field name="groups" eval="[(4, ref('base.group_user'))]"/>
+    </record>
+</odoo>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="mo_report_line_user_rule" model="ir.rule">
+        <field name="name">MO Report Line: own rows and allowed companies</field>
+        <field name="model_id" ref="model_mo_report_line"/>
+        <field name="domain_force">[('user_id', '=', user.id), '|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
+        <field name="groups" eval="[(4, ref('mrp.group_mrp_user'))]"/>
+    </record>
+    <record id="mo_report_wizard_user_rule" model="ir.rule">
+        <field name="name">MO Report Wizard: own wizard only</field>
+        <field name="model_id" ref="model_mo_report_wizard"/>
+        <field name="domain_force">[('create_uid', '=', user.id)]</field>
+        <field name="groups" eval="[(4, ref('mrp.group_mrp_user'))]"/>
+    </record>
+</odoo>

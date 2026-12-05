@@ -1,0 +1,256 @@
+.cmo_dashboard {
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+    background: #f5f7fb;
+    color: #1f2937;
+}
+
+.cmo_header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 16px 22px 12px;
+    background: #f5f7fb;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.cmo_body {
+    min-height: 0;
+    overflow-y: auto;
+    padding: 16px 22px 32px;
+}
+
+.cmo_title {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 700;
+    color: #1f4e78;
+}
+
+.cmo_subtitle {
+    margin-top: 4px;
+    font-size: 12.5px;
+    color: #4b5563;
+}
+
+.cmo_sep {
+    margin: 0 8px;
+    color: #9ca3af;
+}
+
+.cmo_actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.cmo_loading {
+    padding: 48px 16px;
+    text-align: center;
+    color: #4b5563;
+}
+
+.cmo_empty {
+    display: flex;
+    justify-content: center;
+    padding: 48px 16px;
+}
+
+.cmo_empty_card {
+    max-width: 480px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 32px 28px;
+    text-align: center;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+}
+
+.cmo_empty_icon {
+    font-size: 40px;
+    color: #1f4e78;
+    margin-bottom: 14px;
+}
+
+.cmo_kpi_grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.cmo_kpi_card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-left: 4px solid #1f4e78;
+    border-radius: 8px;
+    padding: 12px 14px;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+}
+
+.cmo_kpi_card.tone_open {
+    border-left-color: #2563eb;
+}
+
+.cmo_kpi_card.tone_prod {
+    border-left-color: #0d9488;
+}
+
+.cmo_kpi_card.tone_deliv {
+    border-left-color: #d97706;
+}
+
+.cmo_kpi_card.tone_close {
+    border-left-color: #16a34a;
+    background: #f6fbf7;
+}
+
+.cmo_kpi_lbl {
+    font-size: 12px;
+    font-weight: 600;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.cmo_kpi_val {
+    font-size: 22px;
+    font-weight: 700;
+    color: #0f172a;
+    font-variant-numeric: tabular-nums;
+    margin-top: 2px;
+}
+
+.cmo_kpi_sub {
+    font-size: 11.5px;
+    color: #64748b;
+    margin-top: 2px;
+}
+
+.cmo_table_wrap {
+    background: #ffffff;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    overflow-x: auto;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+}
+
+.cmo_table thead th {
+    background: #d9e1f2;
+    color: #1f2937;
+    font-weight: 700;
+    border-bottom: 2px solid #9ca3af;
+    padding: 10px 12px;
+    white-space: nowrap;
+}
+
+.cmo_num {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.cmo_row_wh {
+    background: #1f4e78 !important;
+    color: #ffffff !important;
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.cmo_row_wh td {
+    background: transparent !important;
+    color: #ffffff !important;
+    padding: 9px 12px;
+}
+
+.cmo_wh_company {
+    font-weight: 400;
+    font-size: 12px;
+    opacity: 0.85;
+}
+
+.cmo_row_cat {
+    background: #ddebF7 !important;
+    color: #1e3a5f !important;
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.cmo_row_cat td {
+    background: transparent !important;
+    color: #1e3a5f !important;
+    padding: 8px 12px;
+}
+
+.cmo_row_prod {
+    background: #ffffff;
+    cursor: pointer;
+    transition: background-color 0.12s ease;
+}
+
+.cmo_row_prod:hover {
+    background: #f1f5f9;
+}
+
+.cmo_row_prod td {
+    padding: 8px 12px;
+    border-bottom: 1px solid #e2e8f0;
+    font-weight: 600;
+}
+
+.cmo_closing_cell {
+    background: #e2efda !important;
+    color: #14532d;
+}
+
+.cmo_caret {
+    color: #1f4e78;
+    width: 12px;
+}
+
+.cmo_day_badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 500;
+    color: #475569;
+    background: #e2e8f0;
+    border-radius: 10px;
+    padding: 1px 8px;
+}
+
+.cmo_adj_badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 600;
+    color: #92400e;
+    background: #fef3c7;
+    border: 1px solid #fcd34d;
+    border-radius: 10px;
+    padding: 1px 8px;
+    text-decoration: none;
+}
+
+.cmo_row_day td {
+    background: #f8fafc;
+    color: #334155;
+    padding: 6px 12px;
+    border-bottom: 1px solid #edf2f7;
+    font-size: 13px;
+}
+
+.cmo_day_date {
+    padding-left: 34px !important;
+}
+
+.cmo_qty_link {
+    color: #0f62fe;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.cmo_qty_link:hover {
+    color: #0043ce;
+}

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="action_bom_inv_report_dashboard" model="ir.actions.client">
+        <field name="name">BoM Component Inventory &amp; Ready to Make</field>
+        <field name="tag">bom_inv_report_consultive.bom_inv_dashboard</field>
+        <field name="target">main</field>
+    </record>
+
+    <menuitem id="menu_bom_inv_report"
+              name="BoM Component Inventory Report"
+              parent="stock.menu_warehouse_report"
+              action="action_bom_inv_report_dashboard"
+              sequence="35"/>
+</odoo>

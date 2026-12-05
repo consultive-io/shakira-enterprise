@@ -1,0 +1,5 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_bom_inv_report_line_stock_user,bom.inv.report.line stock user,model_bom_inv_report_line,stock.group_stock_user,1,1,1,1
+access_bom_inv_report_line_mrp_user,bom.inv.report.line mrp user,model_bom_inv_report_line,mrp.group_mrp_user,1,1,1,1
+access_bom_inv_report_wizard_stock_user,bom.inv.report.wizard stock user,model_bom_inv_report_wizard,stock.group_stock_user,1,1,1,1
+access_bom_inv_report_wizard_mrp_user,bom.inv.report.wizard mrp user,model_bom_inv_report_wizard,mrp.group_mrp_user,1,1,1,1

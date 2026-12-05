@@ -1,0 +1,239 @@
+<?xml version="1.0" encoding="utf-8"?>
+<templates xml:space="preserve">
+    <t t-name="custom_mo_report_consultive.MoDashboard">
+        <div class="cmo_dashboard d-flex flex-column h-100">
+            <!-- Header & Actions -->
+            <div class="cmo_header flex-shrink-0">
+                <div>
+                    <h2 class="cmo_title">Manufacturing Production &amp; Delivery Report</h2>
+                    <div class="cmo_subtitle" t-if="state.meta.has_data">
+                        <span><strong>Period:</strong> <t t-esc="formatDate(state.meta.date_from)"/> → <t t-esc="formatDate(state.meta.date_to)"/></span>
+                        <span class="cmo_sep">|</span>
+                        <span><strong>Warehouses:</strong> <t t-esc="state.meta.warehouse_names"/></span>
+                        <span class="cmo_sep">|</span>
+                        <span><strong>Filter:</strong> <t t-esc="state.meta.filter_label"/></span>
+                    </div>
+                    <div class="cmo_subtitle" t-else="">
+                        Filter by mandatory Date Range, Product or Category, and optional Warehouse
+                    </div>
+                </div>
+                <div class="cmo_actions">
+                    <t t-if="state.meta.has_data">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" t-on-click="expandAllDates">
+                            <i class="fa fa-plus-square-o me-1"/>Expand Dates
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm" t-on-click="collapseAllDates">
+                            <i class="fa fa-minus-square-o me-1"/>Collapse Dates
+                        </button>
+                    </t>
+                    <button type="button" class="btn btn-primary btn-sm" t-on-click="openFilters">
+                        <i class="fa fa-filter me-1"/>Filters
+                    </button>
+                    <button type="button" class="btn btn-success btn-sm" t-on-click="downloadExcel">
+                        <i class="fa fa-file-excel-o me-1"/>Production Report
+                    </button>
+                </div>
+            </div>
+
+            <!-- Scrollable Body -->
+            <div class="cmo_body flex-grow-1 overflow-auto">
+                <!-- Loading State -->
+                <div class="cmo_loading" t-if="state.loading">
+                <i class="fa fa-spinner fa-spin me-2"/>Loading production report...
+            </div>
+
+            <!-- Empty State -->
+            <div class="cmo_empty" t-elif="!state.meta.has_data">
+                <div class="cmo_empty_card">
+                    <i class="fa fa-industry cmo_empty_icon"/>
+                    <h4>No Production Report Generated Yet</h4>
+                    <p class="text-muted">
+                        Select a mandatory Date Range and filter by Product(s) or Category(ies). Leave Warehouse blank to display all warehouses in your active company.
+                    </p>
+                    <button type="button" class="btn btn-primary" t-on-click="openFilters">
+                        <i class="fa fa-filter me-1"/>Select Filters &amp; Show Report
+                    </button>
+                </div>
+            </div>
+
+            <!-- Main Report Content -->
+            <t t-else="">
+                <!-- KPI Strip -->
+                <div class="cmo_kpi_grid">
+                    <div class="cmo_kpi_card tone_open">
+                        <div class="cmo_kpi_lbl">Actual Opening</div>
+                        <div class="cmo_kpi_val"><t t-esc="formatQty(state.kpis.opening_balance)"/></div>
+                    </div>
+                    <div class="cmo_kpi_card tone_prod">
+                        <div class="cmo_kpi_lbl">Total Production (MO − Unbuild)</div>
+                        <div class="cmo_kpi_val"><t t-esc="formatQty(state.kpis.net_production)"/></div>
+                        <div class="cmo_kpi_sub">
+                            MO: <t t-esc="formatQty(state.kpis.manufacture_in)"/> | Unbuild: <t t-esc="formatQty(state.kpis.unbuild)"/>
+                        </div>
+                    </div>
+                    <div class="cmo_kpi_card tone_deliv">
+                        <div class="cmo_kpi_lbl">Total Delivery (Sales − Return)</div>
+                        <div class="cmo_kpi_val"><t t-esc="formatQty(state.kpis.net_delivery)"/></div>
+                        <div class="cmo_kpi_sub">
+                            Sales: <t t-esc="formatQty(state.kpis.sales)"/> | Return: <t t-esc="formatQty(state.kpis.sales_return)"/>
+                        </div>
+                    </div>
+                    <div class="cmo_kpi_card tone_close">
+                        <div class="cmo_kpi_lbl">Actual Closing Stock</div>
+                        <div class="cmo_kpi_val"><t t-esc="formatQty(state.kpis.closing_balance)"/></div>
+                        <div class="cmo_kpi_sub" t-if="Math.abs(state.kpis.other_net || 0) &gt; 0.0001">
+                            Includes Adj/Other Net: <t t-esc="formatQty(state.kpis.other_net)"/>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Warehouse > Category > Product > Collapsible Dates Table -->
+                <div class="cmo_table_wrap">
+                    <table class="table table-sm cmo_table mb-0">
+                        <thead>
+                            <tr>
+                                <th style="width: 68px;" class="text-center">SL No</th>
+                                <th>Model Name / Date</th>
+                                <th style="width: 75px;" class="text-center">UoM</th>
+                                <th style="width: 145px;" class="text-end">Opening Balance</th>
+                                <th style="width: 155px;" class="text-end">Total Production</th>
+                                <th style="width: 145px;" class="text-end">Total Delivery</th>
+                                <th style="width: 155px;" class="text-end">Closing Stock</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <t t-foreach="state.warehouses" t-as="wh" t-key="wh.bucket_key">
+                                <!-- Warehouse Header Row -->
+                                <tr class="cmo_row_wh" t-on-click="() => this.toggleWarehouse(wh.bucket_key)">
+                                    <td class="text-center">
+                                        <i t-att-class="isWarehouseCollapsed(wh.bucket_key) ? 'fa fa-chevron-right' : 'fa fa-chevron-down'"/>
+                                    </td>
+                                    <td colspan="2">
+                                        <i class="fa fa-building-o me-2"/>
+                                        <strong><t t-esc="wh.warehouse_name"/></strong>
+                                        <span class="cmo_wh_company ms-2">(<t t-esc="wh.company_name"/>)</span>
+                                    </td>
+                                    <td class="text-end cmo_num"><t t-esc="formatQty(wh.totals.opening_balance)"/></td>
+                                    <td class="text-end cmo_num"><t t-esc="formatQty(wh.totals.net_production)"/></td>
+                                    <td class="text-end cmo_num"><t t-esc="formatQty(wh.totals.net_delivery)"/></td>
+                                    <td class="text-end cmo_num"><t t-esc="formatQty(wh.totals.closing_balance)"/></td>
+                                </tr>
+
+                                <t t-if="!isWarehouseCollapsed(wh.bucket_key)">
+                                    <t t-foreach="wh.categories" t-as="cat" t-key="cat.categ_id">
+                                        <!-- Category Header Row -->
+                                        <tr class="cmo_row_cat" t-on-click="() => this.toggleCategory(wh.bucket_key, cat.categ_id)">
+                                            <td class="text-center">
+                                                <i t-att-class="isCategoryCollapsed(wh.bucket_key, cat.categ_id) ? 'fa fa-chevron-right' : 'fa fa-chevron-down'"/>
+                                            </td>
+                                            <td colspan="2">
+                                                <i class="fa fa-folder-open-o me-2"/>
+                                                <strong><t t-esc="cat.categ_name"/></strong>
+                                            </td>
+                                            <td class="text-end cmo_num"><t t-esc="formatQty(cat.totals.opening_balance)"/></td>
+                                            <td class="text-end cmo_num"><t t-esc="formatQty(cat.totals.net_production)"/></td>
+                                            <td class="text-end cmo_num"><t t-esc="formatQty(cat.totals.net_delivery)"/></td>
+                                            <td class="text-end cmo_num"><t t-esc="formatQty(cat.totals.closing_balance)"/></td>
+                                        </tr>
+
+                                        <t t-if="!isCategoryCollapsed(wh.bucket_key, cat.categ_id)">
+                                            <t t-foreach="cat.products" t-as="prod" t-key="prod.product_id">
+                                                <!-- Product Summary Row (Collapsible Dates) -->
+                                                <tr class="cmo_row_prod" t-on-click="() => this.toggleProduct(wh.bucket_key, prod.product_id)">
+                                                    <td class="text-center cmo_sl"><t t-esc="prod.sl_no"/></td>
+                                                    <td>
+                                                        <i t-att-class="isProductExpanded(wh.bucket_key, prod.product_id) ? 'fa fa-caret-down me-2 cmo_caret' : 'fa fa-caret-right me-2 cmo_caret'"/>
+                                                        <span class="cmo_prod_name"><t t-esc="prod.product_name"/></span>
+                                                        <span class="cmo_day_badge ms-2" t-if="prod.days.length">
+                                                            <t t-esc="prod.days.length"/> day(s)
+                                                        </span>
+                                                        <span class="cmo_adj_badge ms-2"
+                                                              t-if="Math.abs(prod.total.other_net || 0) &gt; 0.0001"
+                                                              t-att-title="'Includes non-production/delivery moves (' + formatQty(prod.total.other_net) + '). Click to inspect.'"
+                                                              t-on-click.stop="() => this.openMoves(wh.warehouse_id, prod.product_id, state.meta.date_from, state.meta.date_to, 'all', wh.company_id)">
+                                                            Adj/Other: <t t-esc="formatQty(prod.total.other_net)"/>
+                                                        </span>
+                                                    </td>
+                                                    <td class="text-center text-muted"><t t-esc="prod.uom_name"/></td>
+                                                    <td class="text-end cmo_num"><t t-esc="formatQty(prod.total.opening_balance)"/></td>
+                                                    <td class="text-end cmo_num">
+                                                        <a href="#" class="cmo_qty_link"
+                                                           t-if="Math.abs(prod.total.manufacture_in || 0) &gt; 0.0001 || Math.abs(prod.total.unbuild || 0) &gt; 0.0001"
+                                                           t-on-click.prevent.stop="() => this.openMoves(wh.warehouse_id, prod.product_id, state.meta.date_from, state.meta.date_to, 'production', wh.company_id)">
+                                                            <t t-esc="formatQty(prod.total.net_production)"/>
+                                                        </a>
+                                                        <t t-else=""><t t-esc="formatQty(prod.total.net_production)"/></t>
+                                                    </td>
+                                                    <td class="text-end cmo_num">
+                                                        <a href="#" class="cmo_qty_link"
+                                                           t-if="Math.abs(prod.total.sales || 0) &gt; 0.0001 || Math.abs(prod.total.sales_return || 0) &gt; 0.0001"
+                                                           t-on-click.prevent.stop="() => this.openMoves(wh.warehouse_id, prod.product_id, state.meta.date_from, state.meta.date_to, 'delivery', wh.company_id)">
+                                                            <t t-esc="formatQty(prod.total.net_delivery)"/>
+                                                        </a>
+                                                        <t t-else=""><t t-esc="formatQty(prod.total.net_delivery)"/></t>
+                                                    </td>
+                                                    <td class="text-end cmo_num cmo_closing_cell">
+                                                        <t t-esc="formatQty(prod.total.closing_balance)"/>
+                                                    </td>
+                                                </tr>
+
+                                                <!-- Collapsible Date-wise Child Rows -->
+                                                <t t-if="isProductExpanded(wh.bucket_key, prod.product_id)">
+                                                    <tr t-if="!prod.days.length" class="cmo_row_day">
+                                                        <td></td>
+                                                        <td colspan="6" class="text-muted fst-italic ps-4">
+                                                            No movements recorded in selected date range.
+                                                        </td>
+                                                    </tr>
+                                                    <t t-foreach="prod.days" t-as="d" t-key="d.id">
+                                                        <tr class="cmo_row_day">
+                                                            <td></td>
+                                                            <td class="cmo_day_date">
+                                                                <i class="fa fa-calendar-o me-2 text-muted"/>
+                                                                <t t-esc="formatDate(d.report_date)"/>
+                                                                <a href="#" class="cmo_adj_badge ms-2"
+                                                                   t-if="Math.abs(d.other_net || 0) &gt; 0.0001"
+                                                                   title="View all stock moves for this date"
+                                                                   t-on-click.prevent="() => this.openMoves(wh.warehouse_id, prod.product_id, d.report_date, d.report_date, 'all', wh.company_id)">
+                                                                    Adj/Other: <t t-esc="formatQty(d.other_net)"/>
+                                                                </a>
+                                                            </td>
+                                                            <td class="text-center text-muted"><t t-esc="prod.uom_name"/></td>
+                                                            <td class="text-end cmo_num"><t t-esc="formatQty(d.opening_balance)"/></td>
+                                                            <td class="text-end cmo_num">
+                                                                <a href="#" class="cmo_qty_link"
+                                                                   t-if="Math.abs(d.manufacture_in || 0) &gt; 0.0001 || Math.abs(d.unbuild || 0) &gt; 0.0001"
+                                                                   title="Click to inspect date-wise Production / Unbuild moves"
+                                                                   t-on-click.prevent="() => this.openMoves(wh.warehouse_id, prod.product_id, d.report_date, d.report_date, 'production', wh.company_id)">
+                                                                    <t t-esc="formatQty(d.net_production)"/>
+                                                                </a>
+                                                                <t t-else=""><t t-esc="formatQty(d.net_production)"/></t>
+                                                            </td>
+                                                            <td class="text-end cmo_num">
+                                                                <a href="#" class="cmo_qty_link"
+                                                                   t-if="Math.abs(d.sales || 0) &gt; 0.0001 || Math.abs(d.sales_return || 0) &gt; 0.0001"
+                                                                   title="Click to inspect date-wise Delivery / Return moves"
+                                                                   t-on-click.prevent="() => this.openMoves(wh.warehouse_id, prod.product_id, d.report_date, d.report_date, 'delivery', wh.company_id)">
+                                                                    <t t-esc="formatQty(d.net_delivery)"/>
+                                                                </a>
+                                                                <t t-else=""><t t-esc="formatQty(d.net_delivery)"/></t>
+                                                            </td>
+                                                            <td class="text-end cmo_num">
+                                                                <t t-esc="formatQty(d.closing_balance)"/>
+                                                            </td>
+                                                        </tr>
+                                                    </t>
+                                                </t>
+                                            </t>
+                                        </t>
+                                    </t>
+                                </t>
+                            </t>
+                        </tbody>
+                    </table>
+                </div>
+                </t>
+            </div>
+        </div>
+    </t>
+</templates>
