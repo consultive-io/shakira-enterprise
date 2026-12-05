@@ -1,0 +1,243 @@
+<?xml version="1.0" encoding="utf-8"?>
+<templates xml:space="preserve">
+    <t t-name="bom_inv_report_consultive.BomInvDashboard">
+        <div class="cbi_dashboard d-flex flex-column h-100">
+            <!-- Pinned Header & Actions -->
+            <div class="cbi_header flex-shrink-0">
+                <div>
+                    <h2 class="cbi_title">BoM Component Inventory &amp; Ready to Make Report</h2>
+                    <div class="cbi_subtitle" t-if="state.meta.has_data">
+                        <span><strong>Period:</strong> <t t-esc="formatDate(state.meta.date_from)"/> → <t t-esc="formatDate(state.meta.date_to)"/></span>
+                        <span class="cbi_sep">|</span>
+                        <span><strong>Warehouses:</strong> <t t-esc="state.meta.warehouse_names"/></span>
+                        <span class="cbi_sep">|</span>
+                        <span><strong>Filter:</strong> <t t-esc="state.meta.filter_label"/></span>
+                    </div>
+                    <div class="cbi_subtitle" t-else="">
+                        Consolidated over Date Range · Warehouse ➔ Category ➔ Finished Product ➔ BoM ➔ Component
+                    </div>
+                </div>
+                <div class="cbi_actions">
+                    <t t-if="state.meta.has_data">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" t-on-click="expandAll">
+                            <i class="fa fa-plus-square-o me-1"/>Expand All
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm" t-on-click="collapseAll">
+                            <i class="fa fa-minus-square-o me-1"/>Collapse All
+                        </button>
+                    </t>
+                    <button type="button" class="btn btn-primary btn-sm" t-on-click="openFilters">
+                        <i class="fa fa-filter me-1"/>Filters
+                    </button>
+                    <button type="button" class="btn btn-success btn-sm" t-on-click="downloadExcel">
+                        <i class="fa fa-file-excel-o me-1"/>BoM Inventory Report
+                    </button>
+                </div>
+            </div>
+
+            <!-- Scrollable Body -->
+            <div class="cbi_body flex-grow-1 overflow-auto">
+                <div class="cbi_loading" t-if="state.loading">
+                    <i class="fa fa-spinner fa-spin me-2"/>Loading BoM component inventory...
+                </div>
+
+                <div class="cbi_empty" t-elif="!state.meta.has_data">
+                    <div class="cbi_empty_card">
+                        <i class="fa fa-sitemap cbi_empty_icon"/>
+                        <h4>No BoM Inventory Report Generated Yet</h4>
+                        <p class="text-muted">
+                            Pick a mandatory Date Range and optionally filter by Category, Finished Product, BoM, or Warehouse (leave Warehouse blank for Consolidated, Product/Category blank to auto-loop all BoMs).
+                        </p>
+                        <button type="button" class="btn btn-primary" t-on-click="openFilters">
+                            <i class="fa fa-filter me-1"/>Select Filters &amp; Show Report
+                        </button>
+                    </div>
+                </div>
+
+                <t t-else="">
+                    <!-- KPI Strip -->
+                    <div class="cbi_kpi_grid">
+                        <div class="cbi_kpi_card tone_fg">
+                            <div class="cbi_kpi_lbl">Finished Products / BoMs</div>
+                            <div class="cbi_kpi_val">
+                                <t t-esc="formatInt(state.kpis.fg_count)"/> <span class="fs-6 fw-normal text-muted">/ <t t-esc="formatInt(state.kpis.bom_count)"/> BoMs</span>
+                            </div>
+                        </div>
+                        <div class="cbi_kpi_card tone_ready">
+                            <div class="cbi_kpi_lbl">Total Ready to Make</div>
+                            <div class="cbi_kpi_val"><t t-esc="formatInt(state.kpis.total_ready_to_make)"/></div>
+                            <div class="cbi_kpi_sub">Based on live component On-Hand Qty</div>
+                        </div>
+                        <div class="cbi_kpi_card tone_recv">
+                            <div class="cbi_kpi_lbl">Component Received (Net)</div>
+                            <div class="cbi_kpi_val"><t t-esc="formatQty(state.kpis.total_received_qty)"/></div>
+                            <div class="cbi_kpi_sub">Purchase Receipts − Returns</div>
+                        </div>
+                        <div class="cbi_kpi_card tone_dmg">
+                            <div class="cbi_kpi_lbl">Damage + Repair Use</div>
+                            <div class="cbi_kpi_val"><t t-esc="formatQty(state.kpis.total_damage_repair_qty)"/></div>
+                            <div class="cbi_kpi_sub">Scraps &amp; Repair Parts Consumed</div>
+                        </div>
+                    </div>
+
+                    <!-- Warehouse > Category > Product > BoM > Component Table -->
+                    <div class="cbi_table_wrap">
+                        <table class="table table-sm cbi_table mb-0">
+                            <thead>
+                                <tr>
+                                    <th style="width: 58px;" class="text-center">SL No</th>
+                                    <th>Model Name / BoM / Component</th>
+                                    <th style="width: 70px;" class="text-center">UoM</th>
+                                    <th style="width: 95px;" class="text-end">Req / Unit</th>
+                                    <th style="width: 120px;" class="text-end">Opening Qty</th>
+                                    <th style="width: 120px;" class="text-end">Received Qty</th>
+                                    <th style="width: 125px;" class="text-end">Production Qty</th>
+                                    <th style="width: 150px;" class="text-end">Damage + Repair Use</th>
+                                    <th style="width: 120px;" class="text-end">Closing Qty</th>
+                                    <th style="width: 125px;" class="text-end">Ready to Make</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <t t-foreach="state.warehouses" t-as="wh" t-key="wh.bucket_key">
+                                    <!-- Warehouse Header -->
+                                    <tr class="cbi_row_wh" t-on-click="() => this.toggleWarehouse(wh.bucket_key)">
+                                        <td class="text-center">
+                                            <i t-att-class="isWarehouseCollapsed(wh.bucket_key) ? 'fa fa-chevron-right' : 'fa fa-chevron-down'"/>
+                                        </td>
+                                        <td colspan="9">
+                                            <i class="fa fa-building-o me-2"/>
+                                            <strong><t t-esc="wh.warehouse_name"/></strong>
+                                            <span class="cbi_wh_company ms-2">(<t t-esc="wh.company_name"/>)</span>
+                                        </td>
+                                    </tr>
+
+                                    <t t-if="!isWarehouseCollapsed(wh.bucket_key)">
+                                        <t t-foreach="wh.categories" t-as="cat" t-key="cat.categ_id">
+                                            <!-- Category Header -->
+                                            <tr class="cbi_row_cat" t-on-click="() => this.toggleCategory(wh.bucket_key, cat.categ_id)">
+                                                <td class="text-center">
+                                                    <i t-att-class="isCategoryCollapsed(wh.bucket_key, cat.categ_id) ? 'fa fa-chevron-right' : 'fa fa-chevron-down'"/>
+                                                </td>
+                                                <td colspan="9">
+                                                    <i class="fa fa-folder-open-o me-2"/>
+                                                    <strong><t t-esc="cat.categ_name"/></strong>
+                                                </td>
+                                            </tr>
+
+                                            <t t-if="!isCategoryCollapsed(wh.bucket_key, cat.categ_id)">
+                                                <t t-foreach="cat.products" t-as="prod" t-key="prod.fg_product_id">
+                                                    <!-- Finished Product Row (Blank movements, Ready to Make only) -->
+                                                    <tr class="cbi_row_prod" t-on-click="() => this.toggleProduct(wh.bucket_key, prod.fg_product_id, prod.boms.map((b) => b.bom_id))">
+                                                        <td class="text-center"><t t-esc="prod.sl_no"/></td>
+                                                        <td>
+                                                            <i t-att-class="isProductExpanded(wh.bucket_key, prod.fg_product_id) ? 'fa fa-caret-down me-2 cbi_caret' : 'fa fa-caret-right me-2 cbi_caret'"/>
+                                                            <span class="fw-bold"><t t-esc="prod.fg_product_name"/></span>
+                                                            <span class="cbi_bom_badge ms-2">
+                                                                <t t-esc="prod.bom_count"/> BoM(s)
+                                                            </span>
+                                                        </td>
+                                                        <td class="text-center text-muted"><t t-esc="prod.fg_uom_name"/></td>
+                                                        <td></td>
+                                                        <td></td>
+                                                        <td></td>
+                                                        <td></td>
+                                                        <td></td>
+                                                        <td></td>
+                                                        <td class="text-end cbi_num cbi_ready_cell">
+                                                            <span class="cbi_ready_pill"><t t-esc="formatInt(prod.ready_to_make)"/></span>
+                                                        </td>
+                                                    </tr>
+
+                                                    <!-- Separate BoM Rows under Product -->
+                                                    <t t-if="isProductExpanded(wh.bucket_key, prod.fg_product_id)">
+                                                        <t t-foreach="prod.boms" t-as="bom" t-key="bom.bom_id">
+                                                            <tr class="cbi_row_bom" t-on-click="() => this.toggleBom(wh.bucket_key, prod.fg_product_id, bom.bom_id)">
+                                                                <td></td>
+                                                                <td class="cbi_bom_cell">
+                                                                    <i t-att-class="isBomExpanded(wh.bucket_key, prod.fg_product_id, bom.bom_id) ? 'fa fa-caret-down me-2 cbi_caret' : 'fa fa-caret-right me-2 cbi_caret'"/>
+                                                                    <i class="fa fa-list-alt me-1 text-primary"/>
+                                                                    <strong>BoM: <t t-esc="bom.bom_name"/></strong>
+                                                                    <span class="cbi_comp_count ms-2">
+                                                                        <t t-esc="bom.components.length"/> component(s)
+                                                                    </span>
+                                                                </td>
+                                                                <td></td>
+                                                                <td></td>
+                                                                <td></td>
+                                                                <td></td>
+                                                                <td></td>
+                                                                <td></td>
+                                                                <td></td>
+                                                                <td class="text-end cbi_num cbi_bom_ready_cell">
+                                                                    <span class="cbi_ready_pill_sm"><t t-esc="formatInt(bom.ready_to_make)"/></span>
+                                                                </td>
+                                                            </tr>
+
+                                                            <!-- Component Rows under BoM -->
+                                                            <t t-if="isBomExpanded(wh.bucket_key, prod.fg_product_id, bom.bom_id)">
+                                                                <t t-foreach="bom.components" t-as="comp" t-key="comp.id">
+                                                                    <tr class="cbi_row_comp">
+                                                                        <td></td>
+                                                                        <td class="cbi_comp_cell">
+                                                                            <i class="fa fa-puzzle-piece me-2 text-muted"/>
+                                                                            <t t-esc="comp.component_name"/>
+                                                                            <a href="#"
+                                                                               class="cbi_adj_badge ms-2"
+                                                                               t-if="Math.abs(comp.other_net || 0) &gt; 0.0001"
+                                                                               title="Includes adjustments/transfers/other stock moves. Click to inspect."
+                                                                               t-on-click.prevent="() => this.openMoves(wh.warehouse_id, comp.component_id, state.meta.date_from, state.meta.date_to, 'all', wh.company_id)">
+                                                                                Adj/Other: <t t-esc="formatQty(comp.other_net)"/>
+                                                                            </a>
+                                                                        </td>
+                                                                        <td class="text-center text-muted"><t t-esc="comp.uom_name"/></td>
+                                                                        <td class="text-end cbi_num text-muted"><t t-esc="formatQty(comp.bom_qty_per_unit)"/></td>
+                                                                        <td class="text-end cbi_num"><t t-esc="formatQty(comp.opening_qty)"/></td>
+                                                                        <td class="text-end cbi_num">
+                                                                            <a href="#"
+                                                                               class="cbi_qty_link"
+                                                                               t-if="Math.abs(comp.received_qty || 0) &gt; 0.0001"
+                                                                               t-on-click.prevent="() => this.openMoves(wh.warehouse_id, comp.component_id, state.meta.date_from, state.meta.date_to, 'received', wh.company_id)">
+                                                                                <t t-esc="formatQty(comp.received_qty)"/>
+                                                                            </a>
+                                                                            <t t-else=""><t t-esc="formatQty(comp.received_qty)"/></t>
+                                                                        </td>
+                                                                        <td class="text-end cbi_num">
+                                                                            <a href="#"
+                                                                               class="cbi_qty_link"
+                                                                               t-if="Math.abs(comp.production_qty || 0) &gt; 0.0001"
+                                                                               t-on-click.prevent="() => this.openMoves(wh.warehouse_id, comp.component_id, state.meta.date_from, state.meta.date_to, 'production', wh.company_id)">
+                                                                                <t t-esc="formatQty(comp.production_qty)"/>
+                                                                            </a>
+                                                                            <t t-else=""><t t-esc="formatQty(comp.production_qty)"/></t>
+                                                                        </td>
+                                                                        <td class="text-end cbi_num">
+                                                                            <a href="#"
+                                                                               class="cbi_qty_link text-danger"
+                                                                               t-if="Math.abs(comp.damage_repair_qty || 0) &gt; 0.0001"
+                                                                               t-on-click.prevent="() => this.openMoves(wh.warehouse_id, comp.component_id, state.meta.date_from, state.meta.date_to, 'damage_repair', wh.company_id)">
+                                                                                <t t-esc="formatQty(comp.damage_repair_qty)"/>
+                                                                            </a>
+                                                                            <t t-else=""><t t-esc="formatQty(comp.damage_repair_qty)"/></t>
+                                                                        </td>
+                                                                        <td class="text-end cbi_num cbi_closing_cell">
+                                                                            <t t-esc="formatQty(comp.closing_qty)"/>
+                                                                        </td>
+                                                                        <td></td>
+                                                                    </tr>
+                                                                </t>
+                                                            </t>
+                                                        </t>
+                                                    </t>
+                                                </t>
+                                            </t>
+                                        </t>
+                                    </t>
+                                </t>
+                            </tbody>
+                        </table>
+                    </div>
+                </t>
+            </div>
+        </div>
+    </t>
+</templates>

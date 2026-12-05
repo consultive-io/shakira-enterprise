@@ -1,0 +1,3 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_mo_report_line_user,mo.report.line.user,model_mo_report_line,mrp.group_mrp_user,1,1,1,1
+access_mo_report_wizard_user,mo.report.wizard.user,model_mo_report_wizard,mrp.group_mrp_user,1,1,1,1

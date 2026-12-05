@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_bom_inv_report_wizard_form" model="ir.ui.view">
+        <field name="name">bom.inv.report.wizard.form</field>
+        <field name="model">bom.inv.report.wizard</field>
+        <field name="arch" type="xml">
+            <form string="BoM Component Inventory Filters">
+                <group>
+                    <group string="Date Range (Mandatory)">
+                        <field name="date_range"/>
+                        <field name="date_from" required="1"/>
+                        <field name="date_to" required="1"/>
+                    </group>
+                    <group string="Warehouse &amp; Company Scope">
+                        <field name="company_ids" widget="many2many_tags" options="{'no_create': True}" readonly="1" invisible="1"/>
+                        <field name="warehouse_ids"
+                               widget="many2many_tags"
+                               options="{'no_create': True}"
+                               placeholder="Leave empty for Consolidated (select warehouses to show separately)"/>
+                    </group>
+                </group>
+                <group string="Finished Product / Category / BoM Scope (Leave Empty to Auto-Loop All BoMs)">
+                    <group>
+                        <field name="product_ids"
+                               widget="many2many_tags"
+                               options="{'no_create': True}"
+                               readonly="bom_ids"
+                               force_save="1"
+                               placeholder="Search single or multiple finished products..."/>
+                        <field name="categ_ids"
+                               widget="many2many_tags"
+                               options="{'no_create': True}"
+                               readonly="product_ids or bom_ids"
+                               force_save="1"
+                               placeholder="Search single or multiple categories..."/>
+                    </group>
+                    <group>
+                        <field name="bom_ids"
+                               widget="many2many_tags"
+                               options="{'no_create': True}"
+                               placeholder="Optional: select specific BoMs directly..."/>
+                    </group>
+                </group>
+                <footer>
+                    <button name="action_run_dashboard"
+                            string="Show Report"
+                            type="object"
+                            class="btn-primary"/>
+                    <button name="action_download_excel"
+                            string="BoM Inventory Report"
+                            type="object"
+                            class="btn-success"/>
+                    <button string="Cancel" class="btn-secondary" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_bom_inv_report_wizard" model="ir.actions.act_window">
+        <field name="name">BoM Component Inventory Report</field>
+        <field name="res_model">bom.inv.report.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+</odoo>
