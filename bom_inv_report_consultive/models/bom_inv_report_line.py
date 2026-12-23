@@ -583,7 +583,7 @@ class BomInvReportLine(models.Model):
 
         meta = {
             'has_data': bool(hierarchy),
-            'wizard_id': wizard.id if wizard else (lines[0].run_id if lines else False),
+            'wizard_id': wizard.id if wizard else False,
             'date_from': (
                 lines[0].run_date_from.isoformat()
                 if lines and lines[0].run_date_from
